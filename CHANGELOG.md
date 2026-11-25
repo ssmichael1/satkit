@@ -9,6 +9,7 @@ Only recent releases are listed. Older entries are in this file's git history (`
 - Rust: `jiff` feature (off by default) with `From` conversions between `Instant` and `jiff::Timestamp`, from `jiff::ZonedDateTime`, and `TimeLike` for both; the `chrono` feature no longer enables chrono's default features, dropping `iana-time-zone`, `js-sys` and `wasm-bindgen` from the dependency tree ([#302](https://github.com/ssmichael1/satkit/pull/302))
 - CCSDS Orbit Ephemeris Message (OEM) reader: `satkit.OEM.from_file` / `from_text` (Rust `satkit::oem::OEM`, behind the new default-on `oem` Cargo feature) read the KVN and XML encodings, with segments, metadata, states in meters and m/s, covariances, and Lagrange / Hermite interpolation; new tutorial *Orbit Ephemeris Message* ([#303](https://github.com/ssmichael1/satkit/pull/303))
 - OEM writer: `satkit.OEM.from_propagation` samples a `propagate` result into a message, and `to_text` / `to_file` write any message in the KVN encoding (Rust `OEM::from_propagation`, `to_kvn_string`, `to_file`, plus `Segment::from_states` and `OEM::new` for arbitrary states) ([#304](https://github.com/ssmichael1/satkit/pull/304))
+- Python: `satkit.satproperties` can be subclassed to supply drag, radiation-pressure and ECOM coefficients and an arbitrary additional acceleration as functions of time and state (`cd_a_over_m`, `cr_a_over_m`, `srp_ecom`, `thrust_accel`), for `satkit.propagate` and `satstate.propagate` ([#301](https://github.com/ssmichael1/satkit/pull/301))
 
 ### Changed
 
