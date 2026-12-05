@@ -2,7 +2,9 @@
 
 Only recent releases are listed. Older entries are in this file's git history (`git show vX.Y.Z:CHANGELOG.md`) and on the [GitHub Releases](https://github.com/ssmichael1/satkit/releases) page.
 
-## Unreleased
+## 0.25.0 - 2026-12-05
+
+Upgrading from 0.24: the removed names and the Python API review changes are in the [0.25 section of Migrating](https://satkit.dev/migration/#025).
 
 ### Added
 
@@ -14,6 +16,7 @@ Only recent releases are listed. Older entries are in this file's git history (`
 
 ### Changed
 
+- **Breaking:** Python: the `as_*` conversions deprecated in 0.23 are removed (`time.as_date`, `as_gregorian`, `as_datetime`, `as_mjd`, `as_jd`, `as_unixtime`, `as_iso8601`, `as_rfc3339`; `quaternion.as_rotation_matrix`, `as_euler`; use `to_*`), as is `frametransform.eop_source()`, deprecated in 0.24 (use `eop_coverage()`) ([#306](https://github.com/ssmichael1/satkit/pull/306))
 - **Breaking:** Python API review: wrong results fixed (near-antipodal `geodesic_distance`, barycentric Moon, `satstate.cov` transpose, `gravity_degree` setter, `can_interp`, TLE designator fields), silent misuse and non-finite input now raise, and `TypeError` / `ValueError` / `FileNotFoundError` replace `RuntimeError` for bad arguments; submodules are importable (`import satkit.sun`), enums hashable, `duration` / `time` gain `timedelta` interop, array functions return `ndarray`, and stubs and docstrings are corrected throughout. New: `satkit.eop` module, `TLE(...)` keyword constructor, `time.to_gps_week_and_second`, `scale=` on the date conversions, `quaternion.angle_to` / `isclose` / `to_axis_angle`, `itrfcoord.from_geodetic`, `propresult.to_satstate`, `jplephem.constants`, durations accepted as `duration | timedelta | seconds`; the `tm=` keyword becomes `time=` (`tm=` deprecated). See [Migrating](https://satkit.dev/migration/) ([#295](https://github.com/ssmichael1/satkit/pull/295))
 
 ### Fixed
@@ -173,10 +176,3 @@ Upgrading from 0.23: see [Migrating to 0.24](https://satkit.dev/migration/) for 
 - No behaviour change: Python bindings simplified ([#230](https://github.com/ssmichael1/satkit/pull/230))
 - No behaviour change: Rust core de-duplicated ([#234](https://github.com/ssmichael1/satkit/pull/234))
 - No behaviour change: builds without default features are warning-free, and CI checks it ([#257](https://github.com/ssmichael1/satkit/pull/257))
-
-## 0.23.1 - 2026-09-24
-
-### Fixed
-
-- Cannonball solar radiation pressure scales the 1 AU pressure by `(AU / d)²` instead of holding it at 1 AU (up to ±3.4 %, a few metres per day at GPS); the 1367 W/m² reference is `consts::SOLAR_PRESSURE_1AU` / `consts.solar_pressure_1au` ([#207](https://github.com/ssmichael1/satkit/pull/207), [#206](https://github.com/ssmichael1/satkit/issues/206))
-- With `SATKIT_OFFLINE=1` (or without the `download` feature) a missing JPL ephemeris no longer prints a "downloading ..." notice before the offline error ([#208](https://github.com/ssmichael1/satkit/pull/208), [#205](https://github.com/ssmichael1/satkit/issues/205))

@@ -142,7 +142,6 @@ fn frametransform(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(pyft::pyeop, m)?)?;
     m.add_function(wrap_pyfunction!(pyft::disable_eop_time_warning, m)?)?;
     m.add_function(wrap_pyfunction!(pyft::eop_coverage, m)?)?;
-    m.add_function(wrap_pyfunction!(pyft::eop_source, m)?)?;
     m.add_function(wrap_pyfunction!(pyft::eop_status, m)?)?;
     m.add_function(wrap_pyfunction!(pyft::to_gcrf, m)?)?;
     m.add_function(wrap_pyfunction!(pyft::from_gcrf, m)?)?;

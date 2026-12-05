@@ -86,7 +86,7 @@ Thank you for your interest in contributing to Satkit! This document provides gu
 - Conversions to another representation are methods named `to_X` (`to_mjd()`,
   `to_datetime()`, `to_rotation_matrix()`), paired with the `from_X` constructor
   that inverts them. Do not introduce `as_X` names in the Python API — `as_*`
-  is the Rust core's convention, and the Python `as_*` aliases are deprecated
+  is the Rust core's convention, and the Python `as_*` aliases were removed in 0.25
 - Test Python bindings separately when making changes; see `python/test/` (`test_*.py`)
 - Property vs method: **a property tells you something about the object; a
   method gives you something to use instead of it.** After reading a property
@@ -97,7 +97,7 @@ Thank you for your interest in contributing to Satkit! This document provides gu
   of the same type (`inverse()`, `conj()`, `normalize()`), or a re-encoding for
   something else to consume (`to_rotation_matrix()` for numpy, `to_iso8601()`
   for a file, `to_omm()` for JSON). Re-encodings return a non-satkit
-  type (or, for `propresult.to_satstate()`, a different satkit type) and are always named `to_*` (the deprecated `as_*` aliases aside), so
+  type (or, for `propresult.to_satstate()`, a different satkit type) and are always named `to_*`, so
   the call site reads as a conversion. Every zero-argument member is therefore a property unless it
   returns its own type or carries a conversion prefix; `test_api_shape.py`
   enforces this from the stub. Properties must be cheap and pure (no I/O, no
