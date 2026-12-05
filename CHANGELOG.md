@@ -10,6 +10,7 @@ Only recent releases are listed. Older entries are in this file's git history (`
 - CCSDS Orbit Ephemeris Message (OEM) reader: `satkit.OEM.from_file` / `from_text` (Rust `satkit::oem::OEM`, behind the new default-on `oem` Cargo feature) read the KVN and XML encodings, with segments, metadata, states in meters and m/s, covariances, and Lagrange / Hermite interpolation; new tutorial *Orbit Ephemeris Message* ([#303](https://github.com/ssmichael1/satkit/pull/303))
 - OEM writer: `satkit.OEM.from_propagation` samples a `propagate` result into a message, and `to_text` / `to_file` write any message in the KVN encoding (Rust `OEM::from_propagation`, `to_kvn_string`, `to_file`, plus `Segment::from_states` and `OEM::new` for arbitrary states) ([#304](https://github.com/ssmichael1/satkit/pull/304))
 - Python: `satkit.satproperties` can be subclassed to supply drag, radiation-pressure and ECOM coefficients and an arbitrary additional acceleration as functions of time and state (`cd_a_over_m`, `cr_a_over_m`, `srp_ecom`, `thrust_accel`), for `satkit.propagate` and `satstate.propagate`; new "User-Defined Forces" tutorial ([#301](https://github.com/ssmichael1/satkit/pull/301))
+- Rust: `nalgebra` feature (off by default) passes through to `numeris/nalgebra`, giving `From` / `Into` conversions between satkit's vector and matrix types and nalgebra 0.33's ([#305](https://github.com/ssmichael1/satkit/pull/305))
 
 ### Changed
 

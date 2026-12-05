@@ -26,6 +26,7 @@ satkit builds on stable Rust. Its linear-algebra types (`Vector3`, `Matrix3`, `Q
 | `oem` | on | The `oem` module: reading CCSDS Orbit Ephemeris Messages (KVN, and XML when `omm-xml` is also on), interpolating their states, and writing KVN. No extra dependencies |
 | `chrono` | off | Interoperability with [chrono](https://crates.io/crates/chrono): `From` conversions between `Instant` and `chrono::DateTime`, and `TimeLike` for `chrono::DateTime`, so chrono times can be passed to every satkit function that takes a time |
 | `jiff` | off | Interoperability with [jiff](https://crates.io/crates/jiff): `From` conversions between `Instant` and `jiff::Timestamp` (and from `jiff::ZonedDateTime`), and `TimeLike` for both, so jiff times can be passed to every satkit function that takes a time |
+| `nalgebra` | off | Interoperability with [nalgebra](https://crates.io/crates/nalgebra) 0.33: `From` / `Into` conversions between satkit's vectors and matrices (`Vector3`, `Matrix3`, `Matrix6`, `DMatrix`, ...) and nalgebra's `SVector` / `SMatrix` / `DMatrix`, by turning on the `nalgebra` feature of numeris. Quaternions do not convert; go through `to_rotation_matrix()` |
 
 To leave out the downloader, for a build without an HTTP client:
 
