@@ -1,9 +1,10 @@
-# Migrating to 0.24
+# Migrating to 0.24 and 0.25
 
 0.24 fixes a set of long-standing defects, and some of the fixes change
 results, exception types or return shapes. This page lists what to check when
 you upgrade from 0.23. Each item says what changed and what to do; items
-marked 0.24.1, 0.24.2 or 0.24.3 changed in that point release. The
+marked 0.24.1, 0.24.2 or 0.24.3 changed in that point release. What 0.25
+changes on top of 0.24 is in its own section, [0.25](#025), at the end. The
 [CHANGELOG](https://github.com/ssmichael1/satkit/blob/main/CHANGELOG.md) links
 each change to its pull request, where the details are.
 
@@ -119,14 +120,16 @@ have the details.
   `satkit.__version__`). It returned the `git describe` tag, which was
   `"unknown"` in the published wheels. **Do this:** use `utils.githash()` if
   you need the commit.
-- **`frametransform.eop_source()` is deprecated** and is removed in 0.25. It
-  warns, and returns `"finals2000A"` or `None`. **Do this:** use
-  `frametransform.eop_coverage()`, which is `None` when no table is loaded.
-- **The `as_*` conversions are removed in 0.25** (deprecated since 0.23):
-  `time.as_date()`, `as_gregorian()`, `as_datetime()`, `as_mjd()`, `as_jd()`,
-  `as_unixtime()`, `as_iso8601()`, `as_rfc3339()`, and
-  `quaternion.as_rotation_matrix()`, `as_euler()`. **Do this:** rename them to
-  `to_*`. Run with `python -W error::DeprecationWarning` to find them.
+- **`frametransform.eop_source()` is deprecated** in 0.24 and
+  [removed in 0.25](#removed). In 0.24 it warns, and returns `"finals2000A"`
+  or `None`. **Do this:** use `frametransform.eop_coverage()`, which is `None`
+  when no table is loaded.
+- **The `as_*` conversions** (deprecated since 0.23) still work in 0.24 and
+  are [removed in 0.25](#removed): `time.as_date()`, `as_gregorian()`,
+  `as_datetime()`, `as_mjd()`, `as_jd()`, `as_unixtime()`, `as_iso8601()`,
+  `as_rfc3339()`, and `quaternion.as_rotation_matrix()`, `as_euler()`.
+  **Do this:** rename them to `to_*`. On 0.24, run with
+  `python -W error::DeprecationWarning` to find them.
 
 ### Exception types
 
@@ -410,7 +413,27 @@ nested lists.
 - **`utils::build_date()` is removed**, as in Python
   ([Python API](#python-api)); the satkit version is in your `Cargo.lock`.
 
-## After 0.24.3 (unreleased): Python API review
+## 0.25
+
+0.25 removes the names that 0.23 and 0.24 deprecated, and applies a review of
+the Python API.
+
+### Removed
+
+- **The `as_*` conversions of `time` and `quaternion`** (deprecated since
+  0.23) are gone: `time.as_date()`, `as_gregorian()`, `as_datetime()`,
+  `as_mjd()`, `as_jd()`, `as_unixtime()`, `as_iso8601()`, `as_rfc3339()`, and
+  `quaternion.as_rotation_matrix()`, `as_euler()`. Calling one raises
+  `AttributeError`. **Do this:** rename each to `to_*`; the arguments and
+  results are the same.
+- **`frametransform.eop_source()`** (deprecated since 0.24) is gone. **Do
+  this:** use `frametransform.eop_coverage()`, which is `None` when no table
+  is loaded.
+
+To find these before upgrading, run your code on 0.24 with
+`python -W error::DeprecationWarning`.
+
+### Python API review
 
 These changes follow a review of the Python API
 ([#295](https://github.com/ssmichael1/satkit/pull/295)). Most replace a
@@ -422,7 +445,7 @@ failures (missing data files, integrator failure, a time outside an
 ephemeris). **Do this:** where you catch `RuntimeError` around the calls
 below, catch the new type.
 
-### Results that change
+#### Results that change
 
 - **`itrfcoord.geodesic_distance` / `distance_to`** iterate to convergence
   and are correct for nearly antipodal points ((0°, 0°) to (0°, 180°) was
@@ -465,7 +488,7 @@ below, catch the new type.
   hashable. `propresult()` cannot be constructed directly, and `propresult`
   pickles written by 0.24.3 or earlier do not load.
 
-### Calls that now raise
+#### Calls that now raise
 
 | call | before | now |
 |---|---|---|
@@ -487,7 +510,7 @@ below, catch the new type.
 | complex, bool or string arrays as vectors | truncated with a warning, or `ValueError` | `TypeError` |
 | assigning to `time.J2000`, `consts.*` or an enum member | accepted | `TypeError` |
 
-### Exception types that change
+#### Exception types that change
 
 | call | before | now |
 |---|---|---|
@@ -508,7 +531,7 @@ The stubs change too: `omm_from_*` return `list[dict[str, Any]]` (cast to
 `OMMDict` for key checking), and the enums are frozen and hashable, hashing
 like their integer value.
 
-### Deprecated
+#### Deprecated
 
 - **The `tm=` keyword** of the `frametransform` functions (`gmst`, `gast`,
   `qitrf2gcrf`, `rotation`, `transform_state`, ...) and of

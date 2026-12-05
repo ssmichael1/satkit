@@ -2115,11 +2115,6 @@ class time:
         """
         ...
 
-    @deprecated("use to_date()")
-    def as_date(self) -> tuple[int, int, int]:
-        """Deprecated since 0.23, removed in 0.25. Use ``time.to_date``."""
-        ...
-
     def to_gregorian(
         self,
         scale: timescale = timescale.UTC,
@@ -2150,11 +2145,6 @@ class time:
             # (2024, 1, 1, 0, 0, 37.0)
             ```
         """
-        ...
-
-    @deprecated("use to_gregorian()")
-    def as_gregorian(self) -> tuple[int, int, int, int, int, float]:
-        """Deprecated since 0.23, removed in 0.25. Use ``time.to_gregorian``."""
         ...
 
     @staticmethod
@@ -2258,11 +2248,6 @@ class time:
         ...
 
     @deprecated("use to_datetime()")
-    def as_datetime(self, utc: bool = True) -> datetime.datetime:
-        """Deprecated since 0.23, removed in 0.25. Use ``time.to_datetime``."""
-        ...
-
-    @deprecated("use to_datetime()")
     def datetime(self, utc: bool = True) -> datetime.datetime:
         """Deprecated: use ``satkit.time.to_datetime``.
 
@@ -2338,11 +2323,6 @@ class time:
         """
         ...
 
-    @deprecated("use to_mjd()")
-    def as_mjd(self, scale: timescale = timescale.UTC) -> float:
-        """Deprecated since 0.23, removed in 0.25. Use ``time.to_mjd``."""
-        ...
-
     def to_jd(self, scale: timescale = timescale.UTC) -> float:
         """
         Represent time instance as Julian Date with
@@ -2356,11 +2336,6 @@ class time:
         Raises:
             ValueError: If ``scale`` is ``timescale.Invalid``
         """
-        ...
-
-    @deprecated("use to_jd()")
-    def as_jd(self, scale: timescale = timescale.UTC) -> float:
-        """Deprecated since 0.23, removed in 0.25. Use ``time.to_jd``."""
         ...
 
     def to_unixtime(self) -> float:
@@ -2380,11 +2355,6 @@ class time:
         """
         ...
 
-    @deprecated("use to_unixtime()")
-    def as_unixtime(self) -> float:
-        """Deprecated since 0.23, removed in 0.25. Use ``time.to_unixtime``."""
-        ...
-
     def to_iso8601(self) -> str:
         """
         Represent time as ISO 8601 string
@@ -2399,11 +2369,6 @@ class time:
         """
         ...
 
-    @deprecated("use to_iso8601()")
-    def as_iso8601(self) -> str:
-        """Deprecated since 0.23, removed in 0.25. Use ``time.to_iso8601``."""
-        ...
-
     def to_rfc3339(self) -> str:
         """
         Represent time as RFC 3339 string
@@ -2416,11 +2381,6 @@ class time:
         Returns:
             RFC 3339 string representation of time: "YYYY-MM-DDTHH:MM:SS.ssssssZ"
         """
-        ...
-
-    @deprecated("use to_rfc3339()")
-    def as_rfc3339(self) -> str:
-        """Deprecated since 0.23, removed in 0.25. Use ``time.to_rfc3339``."""
         ...
 
     def strftime(self, format: str) -> str:
@@ -3615,11 +3575,6 @@ class quaternion:
         """
         ...
 
-    @deprecated("use to_rotation_matrix()")
-    def as_rotation_matrix(self) -> npt.NDArray[np.float64]:
-        """Deprecated since 0.23, removed in 0.25. Use ``quaternion.to_rotation_matrix``."""
-        ...
-
     def to_euler(self) -> tuple[float, float, float]:
         """Return equivalent rotation as intrinsic ZYX Euler angles, returned as (roll, pitch, yaw).
 
@@ -3636,11 +3591,6 @@ class quaternion:
             roll, pitch, yaw = q.to_euler()
             ```
         """
-        ...
-
-    @deprecated("use to_euler()")
-    def as_euler(self) -> tuple[float, float, float]:
-        """Deprecated since 0.23, removed in 0.25. Use ``quaternion.to_euler``."""
         ...
 
     @staticmethod
