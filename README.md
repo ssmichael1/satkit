@@ -151,10 +151,11 @@ Seamless conversion between UTC, TAI, TT, TDB, UT1, and GPS time scales with ful
 
 ### Linear Algebra
 
-SatKit uses [numeris](https://crates.io/crates/numeris) for all linear algebra (vectors, matrices, quaternions, ODE integration). If you also use nalgebra in your project, enable the `nalgebra` feature on numeris for zero-cost `From`/`Into` conversions between types:
+SatKit uses [numeris](https://crates.io/crates/numeris) for all linear algebra (vectors, matrices, quaternions, ODE integration). If you also use nalgebra in your project, enable satkit's `nalgebra` feature for `From`/`Into` conversions between satkit's vector and matrix types and nalgebra's (nalgebra 0.33, the version numeris converts to):
 
 ```toml
-numeris = { version = "0.6", features = ["nalgebra"] }
+satkit = { version = "0.25", features = ["nalgebra"] }
+nalgebra = "0.33"
 ```
 
 ### Cargo Features
@@ -166,6 +167,7 @@ numeris = { version = "0.6", features = ["nalgebra"] }
 | `download` | yes | Data-file downloader (`update_datafiles`) via `ureq` |
 | `chrono` | no | `TimeLike` impl for `chrono::DateTime` |
 | `jiff` | no | `TimeLike` impl for `jiff::Timestamp` and `jiff::ZonedDateTime` |
+| `nalgebra` | no | `From` / `Into` conversions between satkit vectors and matrices and nalgebra 0.33 types (passes through to `numeris/nalgebra`) |
 
 ## Testing and Validation
 

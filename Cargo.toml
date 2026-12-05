@@ -45,6 +45,8 @@ approx = "0.5"
 rand_distr = "0.5.1"
 criterion = "0.8.2"
 proptest = "1"
+# For tests/nalgebra_interop.rs; the version numeris converts to
+nalgebra = { version = "0.33", default-features = false, features = ["std"] }
 
 [[bench]]
 name = "hotpaths"
@@ -65,6 +67,7 @@ omm-xml = ["dep:quick-xml"]
 oem = []
 chrono = ["dep:chrono"]
 jiff = ["dep:jiff"]
+nalgebra = ["numeris/nalgebra"]
 download = ["dep:ureq"]
 
 [workspace.metadata.release]

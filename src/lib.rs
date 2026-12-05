@@ -97,10 +97,12 @@
 //! SatKit uses the [`numeris`](https://crates.io/crates/numeris) crate for all linear algebra
 //! (vectors, matrices, quaternions, ODE solvers). Types are re-exported via [`mathtypes`].
 //! If you need nalgebra types for interoperability with other crates, enable the `nalgebra`
-//! feature on `numeris` for zero-cost `From`/`Into` conversions:
+//! feature for `From`/`Into` conversions between the vector and matrix types and
+//! nalgebra's (nalgebra 0.33, the version `numeris` converts to):
 //!
 //! ```toml
-//! numeris = { version = "0.6", features = ["nalgebra"] }
+//! satkit = { version = "0.25", features = ["nalgebra"] }
+//! nalgebra = "0.33"
 //! ```
 //!
 //! ## Optional Features
@@ -114,6 +116,9 @@
 //!   Activate with Cargo feature `chrono`.
 //! - **jiff**: Enables interoperability with `jiff::Timestamp` and `jiff::ZonedDateTime` by implementing the `TimeLike` trait.
 //!   Activate with Cargo feature `jiff`.
+//! - **nalgebra**: Enables `From` / `Into` conversions between the [`mathtypes`] vectors and matrices
+//!   and nalgebra's `SMatrix` / `SVector` (and `DMatrix`), by turning on the `nalgebra` feature of `numeris`.
+//!   Activate with Cargo feature `nalgebra`.
 //!
 //! See [Cargo features](https://satkit.dev/rust/#cargo-features).
 //!
