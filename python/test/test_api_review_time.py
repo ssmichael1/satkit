@@ -96,13 +96,6 @@ class TestInvalidTimescale:
             with pytest.raises(ValueError, match="timescale.Invalid is not a time scale"):
                 call()
 
-    def test_deprecated_aliases_too(self):
-        t = sk.time(2024, 1, 1)
-        with pytest.warns(DeprecationWarning), pytest.raises(ValueError):
-            t.as_mjd(sk.timescale.Invalid)
-        with pytest.warns(DeprecationWarning), pytest.raises(ValueError):
-            t.as_jd(sk.timescale.Invalid)
-
     @pytest.mark.parametrize("name", ["UTC", "TT", "UT1", "TAI", "GPS", "TDB"])
     def test_real_scales_round_trip(self, name):
         scale = getattr(sk.timescale, name)

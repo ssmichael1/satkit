@@ -3,8 +3,9 @@ members = [".", "python"]
 
 [package]
 name = "satkit"
-version = "0.24.3"
+version = "0.25.0"
 edition = "2021"
+rust-version = "1.89"
 description = "Satellite Toolkit"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
@@ -37,6 +38,10 @@ quick-xml = { version = "0.41", features = ["serialize"], optional = true }
 # Interop only (`DateTime` conversions): no clock, time-zone database or wasm glue.
 chrono = { version = "0.4", default-features = false, features = ["std"], optional = true }
 jiff = { version = "1", default-features = false, features = ["std"], optional = true }
+
+# docs.rs builds with the default features only; show the optional conversions too.
+[package.metadata.docs.rs]
+features = ["chrono", "jiff", "nalgebra", "mint"]
 
 [dev-dependencies]
 anyhow = "1"

@@ -23,11 +23,6 @@ def test_eop_coverage_bounds():
     assert last_observed > sk.time(2020, 1, 1)
 
 
-def test_eop_source_is_deprecated():
-    with pytest.warns(DeprecationWarning):
-        assert sk.frametransform.eop_source() == "finals2000A"
-
-
 def test_ut1_is_utc_before_1973():
     t = sk.time(1972, 6, 1, 12, 0, 0)
     assert sk.frametransform.eop_status(t) == "before_table"

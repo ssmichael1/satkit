@@ -119,7 +119,7 @@
 //! - **download** (default): downloads data files on first use, and
 //!   provides `utils::update_datafiles`, `TLE::from_url` and `OMM::from_url`.
 //! - **omm-xml** (default): parses OMM XML, and OEM XML when `oem` is on.
-//! - **oem** (default): the [`oem`] module, a reader and interpolator for CCSDS
+//! - **oem** (default): the [`oem`] module, a reader, writer and interpolator for CCSDS
 //!   Orbit Ephemeris Messages.
 //! - **chrono**: Enables interoperability with `chrono::DateTime` by implementing the `TimeLike` trait.
 //!   Activate with Cargo feature `chrono`.
@@ -128,6 +128,9 @@
 //! - **nalgebra**: Enables `From` / `Into` conversions between the [`mathtypes`] vectors and matrices
 //!   and nalgebra's `SMatrix` / `SVector` (and `DMatrix`), by turning on the `nalgebra` feature of `numeris`.
 //!   Activate with Cargo feature `nalgebra`.
+//! - **mint**: Enables `From` / `Into` conversions between the [`mathtypes`] vectors, matrices (up to 4x4)
+//!   and quaternions and the `mint` exchange types, by turning on the `mint` feature of `numeris`.
+//!   Activate with Cargo feature `mint`.
 //!
 //! See [Cargo features](https://satkit.dev/rust/#cargo-features).
 //!

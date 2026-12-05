@@ -1081,15 +1081,6 @@ def eop_coverage() -> tuple[time, time, time] | None:
     """
     ...
 
-@deprecated("the EOP table is always finals2000A.all; use eop_coverage()")
-def eop_source() -> str | None:
-    """Deprecated since 0.24, removed in 0.25: the EOP table is always IERS
-    ``finals2000A.all``. Use ``eop_coverage`` to check whether a table is loaded.
-
-    Returns:
-        str | None: ``"finals2000A"`` when a table is loaded, ``None`` otherwise.
-    """
-
 @typing.overload
 def eop_status(
     time: TimeScalar,
