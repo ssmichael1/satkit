@@ -12,10 +12,10 @@ or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-satkit = "0.24"
+satkit = "0.25"
 ```
 
-satkit builds on stable Rust. Its linear-algebra types (`Vector3`, `Matrix3`, `Quaternion`, ...) come from the [numeris](https://crates.io/crates/numeris) crate and are re-exported in [`satkit::mathtypes`](https://docs.rs/satkit/latest/satkit/mathtypes/); build vectors with `Vector3::from_array([x, y, z])`, or add `numeris` yourself for its `vector!` macro.
+satkit builds on stable Rust, 1.89 or newer. Its linear-algebra types (`Vector3`, `Matrix3`, `Quaternion`, ...) come from the [numeris](https://crates.io/crates/numeris) crate and are re-exported in [`satkit::mathtypes`](https://docs.rs/satkit/latest/satkit/mathtypes/); build vectors with `Vector3::from_array([x, y, z])`, or add `numeris` yourself for its `vector!` macro.
 
 ## Cargo features
 
@@ -32,7 +32,7 @@ satkit builds on stable Rust. Its linear-algebra types (`Vector3`, `Matrix3`, `Q
 To leave out the downloader, for a build without an HTTP client:
 
 ```toml
-satkit = { version = "0.24", default-features = false, features = ["omm-xml"] }
+satkit = { version = "0.25", default-features = false, features = ["omm-xml"] }
 ```
 
 ## Data files

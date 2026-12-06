@@ -1048,21 +1048,6 @@ pub fn eop_coverage() -> Option<(PyInstant, PyInstant, PyInstant)> {
     })
 }
 
-/// Deprecated since 0.24, removed in 0.25: the EOP table is always IERS
-/// ``finals2000A.all``. Use :func:`eop_coverage` to check whether a table is loaded.
-///
-/// Returns:
-///     str | None: ``"finals2000A"`` when a table is loaded, ``None`` otherwise.
-#[pyfunction(name = "eop_source")]
-pub fn eop_source(py: Python<'_>) -> PyResult<Option<&'static str>> {
-    crate::pyutils::warn_deprecated(
-        py,
-        c"satkit.frametransform.eop_source() is deprecated: the EOP table is always \
-          finals2000A.all; use eop_coverage() to check that one is loaded.",
-    )?;
-    Ok(satkit::earth_orientation_params::coverage().map(|_| "finals2000A"))
-}
-
 /// Classify an epoch against the loaded Earth Orientation Parameters (EOP) table.
 ///
 /// ``satkit.eop`` is the home for EOP queries: this is the same as

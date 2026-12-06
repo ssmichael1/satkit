@@ -8,7 +8,7 @@ The `satkit` package is hosted at <https://github.com/ssmichael1/satkit/>. The p
 python -m pip install satkit
 ```
 
-Requires Python 3.11 or newer. Wheels are on [PyPI](https://pypi.org/project/satkit/) for Linux (x86_64 and aarch64), Windows (x86_64), and macOS on Apple silicon (arm64). Intel Macs have no wheel: use conda-forge, or `pip install --no-binary satkit satkit` (needs a stable Rust toolchain).
+Requires Python 3.11 or newer. Wheels are on [PyPI](https://pypi.org/project/satkit/) for Linux (x86_64 and aarch64), Windows (x86_64), and macOS on Apple silicon (arm64). Intel Macs have no wheel: use conda-forge, or `pip install --no-binary satkit satkit` (needs a stable Rust toolchain, 1.89 or newer).
 
 That is the whole install (~10 MB). The IERS nutation tables and the gravity models to degree 70 are compiled into the package, so gravity, SGP4, time scales, Keplerian propagation and Lambert targeting work immediately, with no data directory and no network.
 
@@ -35,7 +35,7 @@ It behaves exactly like the wheel, and also builds for Intel Macs (`osx-64`).
 
 ## Build from Source
 
-The package can be built and installed from source, which needs a stable Rust toolchain ([rustup](https://rustup.rs)). The simplest way is to build the wheel package:
+The package can be built and installed from source, which needs a stable Rust toolchain, 1.89 or newer ([rustup](https://rustup.rs)). The simplest way is to build the wheel package:
 
 ```bash
 git clone https://github.com/ssmichael1/satkit

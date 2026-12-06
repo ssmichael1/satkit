@@ -2,7 +2,9 @@
 
 Only recent releases are listed. Older entries are in this file's git history (`git show vX.Y.Z:CHANGELOG.md`) and on the [GitHub Releases](https://github.com/ssmichael1/satkit/releases) page.
 
-## Unreleased
+## 0.25.0 - 2026-12-06
+
+Upgrading from 0.24: the removed names, the Python API review changes and the change in `rodas4` results are in the [0.25 section of Migrating](https://satkit.dev/migration/#025).
 
 ### Added
 
@@ -10,13 +12,14 @@ Only recent releases are listed. Older entries are in this file's git history (`
 - CCSDS Orbit Ephemeris Message (OEM) reader: `satkit.OEM.from_file` / `from_text` (Rust `satkit::oem::OEM`, behind the new default-on `oem` Cargo feature) read the KVN and XML encodings, with segments, metadata, states in meters and m/s, covariances, and Lagrange / Hermite interpolation; new tutorial *Orbit Ephemeris Message* ([#303](https://github.com/ssmichael1/satkit/pull/303))
 - OEM writer: `satkit.OEM.from_propagation` samples a `propagate` result into a message, and `to_text` / `to_file` write any message in the KVN encoding (Rust `OEM::from_propagation`, `to_kvn_string`, `to_file`, plus `Segment::from_states` and `OEM::new` for arbitrary states) ([#304](https://github.com/ssmichael1/satkit/pull/304))
 - Python: `satkit.satproperties` can be subclassed to supply drag, radiation-pressure and ECOM coefficients and an arbitrary additional acceleration as functions of time and state (`cd_a_over_m`, `cr_a_over_m`, `srp_ecom`, `thrust_accel`), for `satkit.propagate` and `satstate.propagate`; new "User-Defined Forces" tutorial ([#301](https://github.com/ssmichael1/satkit/pull/301))
-- Rust: `nalgebra` feature (off by default) passes through to `numeris/nalgebra`, giving `From` / `Into` conversions between satkit's vector and matrix types and nalgebra 0.33's ([#305](https://github.com/ssmichael1/satkit/pull/305))
+- Rust: `nalgebra` feature (off by default) passes through to `numeris/nalgebra`, giving `From` / `Into` conversions between satkit's vector and matrix types and nalgebra's ([#305](https://github.com/ssmichael1/satkit/pull/305))
 - Rust: `mint` feature (off by default) passes through to `numeris/mint`, giving `From` / `Into` conversions between satkit's 2- to 4-dimensional vectors and matrices and quaternions and the [mint](https://crates.io/crates/mint) exchange types, for interop with nalgebra, glam or cgmath that does not depend on their version ([#307](https://github.com/ssmichael1/satkit/pull/307))
 
 ### Changed
 
-- **Breaking:** Python API review: wrong results fixed (near-antipodal `geodesic_distance`, barycentric Moon, `satstate.cov` transpose, `gravity_degree` setter, `can_interp`, TLE designator fields), silent misuse and non-finite input now raise, and `TypeError` / `ValueError` / `FileNotFoundError` replace `RuntimeError` for bad arguments; submodules are importable (`import satkit.sun`), enums hashable, `duration` / `time` gain `timedelta` interop, array functions return `ndarray`, and stubs and docstrings are corrected throughout. New: `satkit.eop` module, `TLE(...)` keyword constructor, `time.to_gps_week_and_second`, `scale=` on the date conversions, `quaternion.angle_to` / `isclose` / `to_axis_angle`, `itrfcoord.from_geodetic`, `propresult.to_satstate`, `jplephem.constants`, durations accepted as `duration | timedelta | seconds`; the `tm=` keyword becomes `time=` (`tm=` deprecated). See [Migrating](https://satkit.dev/migration/) ([#295](https://github.com/ssmichael1/satkit/pull/295))
-- **Behaviour change:** numeris 0.7.1 (was 0.6): the `rodas4` integrator gains the time-derivative term it was missing, so its results change (see [Migrating](https://satkit.dev/migration/)); the `nalgebra` feature accepts nalgebra 0.33 to 0.35; building from source needs Rust 1.89 ([#307](https://github.com/ssmichael1/satkit/pull/307))
+- **Breaking:** Python: the `as_*` conversions deprecated in 0.23 are removed (`time.as_date`, `as_gregorian`, `as_datetime`, `as_mjd`, `as_jd`, `as_unixtime`, `as_iso8601`, `as_rfc3339`; `quaternion.as_rotation_matrix`, `as_euler`; use `to_*`), as is `frametransform.eop_source()`, deprecated in 0.24 (use `eop_coverage()`) ([#306](https://github.com/ssmichael1/satkit/pull/306))
+- **Breaking:** Python API review: wrong results fixed (near-antipodal `geodesic_distance`, barycentric Moon, `satstate.cov` transpose, `gravity_degree` setter, `can_interp`, TLE designator fields), silent misuse and non-finite input now raise, and `TypeError` / `ValueError` / `FileNotFoundError` replace `RuntimeError` for bad arguments; submodules are importable (`import satkit.sun`), enums hashable, `duration` / `time` gain `timedelta` interop, array functions return `ndarray`, and stubs and docstrings are corrected throughout. New: `satkit.eop` module, `TLE(...)` keyword constructor, `time.to_gps_week_and_second`, `scale=` on the date conversions, `quaternion.angle_to` / `isclose` / `to_axis_angle`, `itrfcoord.from_geodetic`, `propresult.to_satstate`, `jplephem.constants`, durations accepted as `duration | timedelta | seconds`; the `tm=` keyword becomes `time=` (`tm=` deprecated). Rust is affected too: the `TLE` fields `desig_year`, `desig_launch` and `desig_piece` become methods, `jplephem::barycentric_*` returns the barycentric Moon, and `Instant::as_unixtime` rounds to the nearest float. See [Migrating](https://satkit.dev/migration/) ([#295](https://github.com/ssmichael1/satkit/pull/295))
+- **Behaviour change:** numeris 0.7.1 (was 0.6): the `rodas4` integrator gains the time-derivative term it was missing, so its results change (see [Migrating](https://satkit.dev/migration/#numeris-07)); the `nalgebra` feature accepts nalgebra 0.33 to 0.35; building from source needs Rust 1.89 ([#307](https://github.com/ssmichael1/satkit/pull/307))
 
 ### Fixed
 
@@ -175,10 +178,3 @@ Upgrading from 0.23: see [Migrating to 0.24](https://satkit.dev/migration/) for 
 - No behaviour change: Python bindings simplified ([#230](https://github.com/ssmichael1/satkit/pull/230))
 - No behaviour change: Rust core de-duplicated ([#234](https://github.com/ssmichael1/satkit/pull/234))
 - No behaviour change: builds without default features are warning-free, and CI checks it ([#257](https://github.com/ssmichael1/satkit/pull/257))
-
-## 0.23.1 - 2026-09-24
-
-### Fixed
-
-- Cannonball solar radiation pressure scales the 1 AU pressure by `(AU / d)²` instead of holding it at 1 AU (up to ±3.4 %, a few metres per day at GPS); the 1367 W/m² reference is `consts::SOLAR_PRESSURE_1AU` / `consts.solar_pressure_1au` ([#207](https://github.com/ssmichael1/satkit/pull/207), [#206](https://github.com/ssmichael1/satkit/issues/206))
-- With `SATKIT_OFFLINE=1` (or without the `download` feature) a missing JPL ephemeris no longer prints a "downloading ..." notice before the offline error ([#208](https://github.com/ssmichael1/satkit/pull/208), [#205](https://github.com/ssmichael1/satkit/issues/205))

@@ -9,7 +9,7 @@ use pyo3::IntoPyObjectExt;
 
 use satkit::mathtypes::*;
 
-use crate::pyutils::{slice2py2d, to_f64_ndarray, to_vector3, vec2py, warn_deprecated};
+use crate::pyutils::{slice2py2d, to_f64_ndarray, to_vector3, vec2py};
 
 use anyhow::Result;
 
@@ -324,24 +324,6 @@ impl PyQuaternion {
     ///     (f64, f64, f64): Tuple of roll, pitch, yaw angles in radians
     fn to_euler(&self) -> (f64, f64, f64) {
         self.0.to_euler()
-    }
-
-    /// Deprecated since 0.23, removed in 0.25. Use ``to_rotation_matrix()``.
-    fn as_rotation_matrix(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        warn_deprecated(
-            py,
-            c"quaternion.as_rotation_matrix() is deprecated since 0.23 and will be removed in 0.25; use quaternion.to_rotation_matrix()",
-        )?;
-        self.to_rotation_matrix(py)
-    }
-
-    /// Deprecated since 0.23, removed in 0.25. Use ``to_euler()``.
-    fn as_euler(&self, py: Python<'_>) -> PyResult<(f64, f64, f64)> {
-        warn_deprecated(
-            py,
-            c"quaternion.as_euler() is deprecated since 0.23 and will be removed in 0.25; use quaternion.to_euler()",
-        )?;
-        Ok(self.to_euler())
     }
 
     /// Create quaternion from "roll", "pitch", "yaw" euler angles in radians

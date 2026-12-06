@@ -9,7 +9,7 @@ requires-python = ">= 3.11"
 authors = [{ name = "Steven Michael", email = "ssmichael@gmail.com" }]
 maintainers = [{ name = "Steven Michael", email = "ssmichael@gmail.com" }]
 readme = "README.md"
-version = "0.24.3"
+version = "0.25.0"
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE", "THIRDPARTY-DATA.md"]
 description = "Satellite Orbital Dynamics Toolkit"

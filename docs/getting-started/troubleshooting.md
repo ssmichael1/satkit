@@ -304,8 +304,8 @@ RuntimeError: update_datafiles cannot run: downloads are forbidden (SATKIT_OFFLI
 
 Pre-built wheels exist for CPython 3.11–3.15 on Linux x86_64 and aarch64
 (glibc), macOS on Apple silicon (arm64), and Windows x86_64. Anywhere else pip
-builds the source distribution, which needs a stable Rust toolchain
-([rustup](https://rustup.rs)): Intel Macs (use conda-forge, or
+builds the source distribution, which needs a stable Rust toolchain, 1.89
+or newer ([rustup](https://rustup.rs)): Intel Macs (use conda-forge, or
 `pip install --no-binary satkit satkit`), Alpine and other musl images, and
 Python 3.10 or older, which is not supported (satkit 0.23.x is the last release for 3.10). See [Installation](installation.md).
 
@@ -317,15 +317,15 @@ behaves identically, and it also builds for Intel Macs. See
 
 ## API changes that look like errors
 
-### `DeprecationWarning: time.as_mjd() is deprecated since 0.23 ...`
+### `AttributeError: 'satkit.time' object has no attribute 'as_mjd'`
 
 In 0.23 the Python `as_*` conversion methods of `time` and `quaternion` were
-renamed `to_*`, to pair with the `from_*` constructors. The old names still
-work but warn, and are **removed in 0.25**, as is
-`frametransform.eop_source()` (use `eop_coverage()`); the full list is in
-[Migrating to 0.24](../migration.md#python-api).
+renamed `to_*`, to pair with the `from_*` constructors. The old names warned
+through 0.24 and are **removed in 0.25**, as is
+`frametransform.eop_source()` (use `eop_coverage()`). Rename each call to
+`to_*`; the full list is in [Migrating](../migration.md#removed).
 
-These warn but have no removal date:
+These still work, with a `DeprecationWarning`, and have no removal date:
 
 | deprecated | use |
 |---|---|
@@ -348,7 +348,7 @@ arguments were bound as `(craoverm, cdaoverm)`, so results from old
 positional calls had drag and radiation pressure swapped and are worth
 re-checking. A misspelt keyword to any satkit function raises `TypeError` (it
 was `ValueError` through 0.23). See
-[Migrating to 0.24](../migration.md#python-api).
+[Migrating](../migration.md#python-api).
 
 ### `AttributeError: 'list' object has no attribute 'epoch'` after loading a TLE
 
