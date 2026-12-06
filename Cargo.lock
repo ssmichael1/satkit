@@ -728,6 +728,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "mint"
+version = "0.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e53debba6bda7a793e5f99b8dacf19e626084f525f7829104ba9898f367d85ff"
+
+[[package]]
 name = "nalgebra"
 version = "0.33.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -735,6 +741,7 @@ checksum = "9d43ddcacf343185dfd6de2ee786d9e8b1c2301622afab66b6c73baf9882abfd"
 dependencies = [
  "approx",
  "matrixmultiply",
+ "mint",
  "num-complex",
  "num-rational",
  "num-traits",
@@ -808,10 +815,11 @@ dependencies = [
 
 [[package]]
 name = "numeris"
-version = "0.6.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "503bc82e6cdd0045457ad5925eab99e7b680428ece74181e781190295909c7d4"
+checksum = "9ad2d817d1a539bad270d15d4dbe885081f61195d6d7cf2cd487d61df217bdf5"
 dependencies = [
+ "mint",
  "nalgebra",
  "num-complex",
  "num-traits",
@@ -1357,6 +1365,7 @@ dependencies = [
  "flate2",
  "jiff",
  "log",
+ "mint",
  "nalgebra",
  "numeris",
  "process_path",

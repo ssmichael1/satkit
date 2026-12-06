@@ -151,11 +151,18 @@ Seamless conversion between UTC, TAI, TT, TDB, UT1, and GPS time scales with ful
 
 ### Linear Algebra
 
-SatKit uses [numeris](https://crates.io/crates/numeris) for all linear algebra (vectors, matrices, quaternions, ODE integration). If you also use nalgebra in your project, enable satkit's `nalgebra` feature for `From`/`Into` conversions between satkit's vector and matrix types and nalgebra's (nalgebra 0.33, the version numeris converts to):
+SatKit uses [numeris](https://crates.io/crates/numeris) for all linear algebra (vectors, matrices, quaternions, ODE integration). If you also use nalgebra in your project, enable satkit's `nalgebra` feature for `From`/`Into` conversions between satkit's vector and matrix types and nalgebra's (nalgebra 0.33 to 0.35, the versions numeris converts to):
 
 ```toml
 satkit = { version = "0.25", features = ["nalgebra"] }
-nalgebra = "0.33"
+nalgebra = "0.35"
+```
+
+For other math libraries, or to stay independent of the nalgebra version, the `mint` feature converts 3-vectors, rotation matrices and quaternions to and from the [mint](https://crates.io/crates/mint) exchange types, which nalgebra, glam and cgmath each convert to as well:
+
+```toml
+satkit = { version = "0.25", features = ["mint"] }
+mint = "0.5"
 ```
 
 ### Cargo Features
@@ -167,7 +174,8 @@ nalgebra = "0.33"
 | `download` | yes | Data-file downloader (`update_datafiles`) via `ureq` |
 | `chrono` | no | `TimeLike` impl for `chrono::DateTime` |
 | `jiff` | no | `TimeLike` impl for `jiff::Timestamp` and `jiff::ZonedDateTime` |
-| `nalgebra` | no | `From` / `Into` conversions between satkit vectors and matrices and nalgebra 0.33 types (passes through to `numeris/nalgebra`) |
+| `nalgebra` | no | `From` / `Into` conversions between satkit vectors and matrices and nalgebra 0.33 to 0.35 types (passes through to `numeris/nalgebra`) |
+| `mint` | no | `From` / `Into` conversions between satkit 2- to 4-dimensional vectors and matrices and quaternions and [mint](https://crates.io/crates/mint) types (passes through to `numeris/mint`) |
 
 ## Testing and Validation
 

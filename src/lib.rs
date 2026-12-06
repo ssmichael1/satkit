@@ -98,11 +98,20 @@
 //! (vectors, matrices, quaternions, ODE solvers). Types are re-exported via [`mathtypes`].
 //! If you need nalgebra types for interoperability with other crates, enable the `nalgebra`
 //! feature for `From`/`Into` conversions between the vector and matrix types and
-//! nalgebra's (nalgebra 0.33, the version `numeris` converts to):
+//! nalgebra's (nalgebra 0.33 to 0.35, the versions `numeris` converts to):
 //!
 //! ```toml
 //! satkit = { version = "0.25", features = ["nalgebra"] }
-//! nalgebra = "0.33"
+//! nalgebra = "0.35"
+//! ```
+//!
+//! The `mint` feature converts 3-vectors, rotation matrices and quaternions to and
+//! from the [`mint`](https://crates.io/crates/mint) exchange types, which nalgebra,
+//! glam and cgmath all convert to as well, whatever their version:
+//!
+//! ```toml
+//! satkit = { version = "0.25", features = ["mint"] }
+//! mint = "0.5"
 //! ```
 //!
 //! ## Optional Features

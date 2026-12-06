@@ -22,7 +22,7 @@ name = "satkit"
 
 
 [dependencies]
-numeris = { version = "0.6.0", features = ["serde", "ode"] }
+numeris = { version = "0.7.1", features = ["serde", "ode"] }
 thiserror = "2.0"
 # Diagnostics (warnings, notices) go through the `log` facade; see utils::diag.
 log = "0.4"
@@ -45,8 +45,10 @@ approx = "0.5"
 rand_distr = "0.5.1"
 criterion = "0.8.2"
 proptest = "1"
-# For tests/nalgebra_interop.rs; the version numeris converts to
-nalgebra = { version = "0.33", default-features = false, features = ["std"] }
+# For tests/nalgebra_interop.rs; the versions numeris converts to
+nalgebra = { version = ">=0.33, <0.36", default-features = false, features = ["std"] }
+# For tests/mint_interop.rs
+mint = "0.5"
 
 [[bench]]
 name = "hotpaths"
@@ -68,6 +70,7 @@ oem = []
 chrono = ["dep:chrono"]
 jiff = ["dep:jiff"]
 nalgebra = ["numeris/nalgebra"]
+mint = ["numeris/mint"]
 download = ["dep:ureq"]
 
 [workspace.metadata.release]

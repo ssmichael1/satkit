@@ -516,3 +516,21 @@ like their integer value.
   `barycentric_state` is now `time=`; `tm=` still works and emits a
   `DeprecationWarning`. Positional calls are unaffected. **Do this:** write
   `time=`.
+
+## After 0.24.3 (unreleased): numeris 0.7
+
+satkit moves to numeris 0.7
+([#307](https://github.com/ssmichael1/satkit/pull/307)).
+
+- **`rodas4` results change.** numeris 0.7 adds the time-derivative term the
+  RODAS4 stage equations were missing, which restores the method's fourth
+  order when the force model depends on time (it always does here: Earth
+  rotation, Sun and Moon). The step controller no longer takes the extra
+  steps that hid the defect, so a result now sits near the requested
+  tolerance, not well inside it. For a circular orbit with drag and
+  degree-4 gravity, the end position moves by 3 cm (200 km, 2 hours) and
+  0.5 m (500 km, 24 hours) at `abs_error = rel_error = 1e-8`, and by 1 m and
+  600 m at `1e-6`. The other integrators are unchanged. **Do this:** if you
+  relied on `rodas4` at a loose tolerance, tighten it.
+- **Rust 1.89** is the minimum to build from source (numeris 0.7's SIMD
+  kernels need it). The published wheels are unaffected.
