@@ -45,6 +45,16 @@ pos, vel = sk.sgp4(tle, times)  # one day at one-minute steps, shape (1440, 3)
 sk.frametransform.gmst(np.datetime64("2024-01-01T12:00:00.5"))  # scalars work too
 ```
 
+In the other direction, `time.to_datetime64()` returns a `datetime64[us]` scalar and the static `time.datetime64_array(times)` turns a list (or array) of times into one `datetime64[us]` array, for plotting or a pandas index. Both are the exact inverse of the reading above: `sk.time(t.to_datetime64()) == t`. The one exception is a time inside a leap second (`23:59:60.5`), which comes back as `23:59:59.5`, as with `to_datetime()` and `to_unixtime()`. A time within a day of the ends of satkit's range raises `OverflowError`.
+
+```python
+t = sk.time(2024, 1, 1, 12, 0, 0.5)
+t.to_datetime64()                       # np.datetime64('2024-01-01T12:00:00.500000')
+
+steps = [t + sk.duration.from_minutes(m) for m in range(3)]
+sk.time.datetime64_array(steps)         # dtype datetime64[us], shape (3,)
+```
+
 ## Arithmetic, comparisons and formatting
 
 A `satkit.time` orders against a `datetime.datetime` or `numpy.datetime64` on either side (`<`, `<=`, `>`, `>=`), and subtracting one from the other gives a `satkit.duration`; the other operand is converted as `time(other)` would convert it. `==` is `True` only between two `satkit.time` objects, since a `time` and a `datetime` could not hash alike: convert first with `time(dt)`. Durations can be a `satkit.duration`, `datetime.timedelta` or `numpy.timedelta64` (scalar or 1-D array, any fixed unit, exact to the microsecond). An f-string format spec is a `strftime` format.

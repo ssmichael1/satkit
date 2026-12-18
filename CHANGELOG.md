@@ -2,6 +2,12 @@
 
 Only recent releases are listed. Older entries are in this file's git history (`git show vX.Y.Z:CHANGELOG.md`) and on the [GitHub Releases](https://github.com/ssmichael1/satkit/releases) page.
 
+## Unreleased
+
+### Added
+
+- Python: `time.to_datetime64()` returns the instant as a `numpy.datetime64[us]` UTC label, the exact inverse of how a `datetime64` is read, and the static `time.datetime64_array(times)` converts a list or array of times to one `datetime64[us]` array ([#310](https://github.com/ssmichael1/satkit/pull/310))
+
 ## 0.25.0 - 2026-12-06
 
 Upgrading from 0.24: the removed names, the Python API review changes and the change in `rodas4` results are in the [0.25 section of Migrating](https://satkit.dev/migration/#025).

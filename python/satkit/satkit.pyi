@@ -2247,6 +2247,75 @@ class time:
         """
         ...
 
+    def to_datetime64(self) -> np.datetime64:
+        """Convert to a ``numpy.datetime64`` with unit ``us``, as a UTC label
+
+        The exact inverse of how a ``numpy.datetime64`` is read as a time:
+        ``satkit.time(t.to_datetime64()) == t``. A ``satkit.time`` is a whole
+        number of microseconds, so nothing is rounded.
+
+        Returns:
+            numpy.datetime64: ``datetime64[us]`` scalar with the UTC date and time of this instant
+
+        Raises:
+            OverflowError: If the time is within a day of the ends of
+                satkit's range (about ±292,000 years), which a
+                ``numpy.datetime64`` is not read back from
+
+        Notes:
+            ``numpy.datetime64`` has no leap seconds: a time inside one
+            (``23:59:60.5``) comes back as ``23:59:59.5``, as with
+            ``to_datetime()`` and Unix time, so it does not round-trip.
+
+        Example:
+            ```python
+            t = satkit.time(2024, 1, 1, 12, 0, 0.5)
+            d = t.to_datetime64()
+            print(d)
+            # 2024-01-01T12:00:00.500000
+            assert satkit.time(d) == t
+            ```
+        """
+        ...
+
+    @staticmethod
+    def datetime64_array(times: TimeArrayLike) -> npt.NDArray[np.datetime64]:
+        """Convert many times to one numpy ``datetime64[us]`` array of UTC labels
+
+        The array form of ``to_datetime64()``, for the lists of times that
+        functions return and for plotting or pandas: one call instead of a
+        Python loop.
+
+        Args:
+            times (TimeArrayLike): The times: a list, tuple or 1-D numpy object
+                array of ``satkit.time``, ``datetime.datetime`` or
+                ``numpy.datetime64``, or a 1-D ``numpy.datetime64`` array (of
+                any unit)
+
+        Returns:
+            numpy.ndarray: 1-D array of dtype ``datetime64[us]``, one element per time
+
+        Raises:
+            TypeError: If ``times`` is a single time or not a list, tuple or
+                array of times
+            OverflowError: If a time is within a day of the ends of satkit's
+                range (about ±292,000 years); the message names the index
+
+        Notes:
+            A time inside a leap second (``23:59:60.5``) becomes
+            ``23:59:59.5``, as in ``to_datetime64()``.
+
+        Example:
+            ```python
+            t0 = satkit.time(2024, 1, 1)
+            times = [t0 + satkit.duration.from_hours(h) for h in range(3)]
+            arr = satkit.time.datetime64_array(times)
+            print(arr.dtype, arr[2])
+            # datetime64[us] 2024-01-01T02:00:00.000000
+            ```
+        """
+        ...
+
     @deprecated("use to_datetime()")
     def datetime(self, utc: bool = True) -> datetime.datetime:
         """Deprecated: use ``satkit.time.to_datetime``.
