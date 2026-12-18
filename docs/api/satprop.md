@@ -18,9 +18,9 @@ For background on the numerical propagator, see:
 - [Empirical SRP: ECOM](../guide/ecom.md) — the experimental ECOM solar-radiation-pressure model behind `satproperties.ecom`
 - [ODE Integrators](../guide/integrators.md) — solver families, step-size selection, tolerances
 - [State Vectors, STM & Covariance](../guide/satstate.md) — state representation, STM, covariance propagation, maneuvers
-- Tutorial: [GPS Example](../tutorials/GPS Example.ipynb)
+- Tutorial: [GPS Example](../tutorials/gps-example.ipynb)
 - [References](../guide/references.md) — primary sources for each force model and integrator
-- Tutorial: [ECOM Solar Radiation Pressure](../tutorials/ECOM Solar Radiation Pressure.ipynb)
+- Tutorial: [ECOM Solar Radiation Pressure](../tutorials/ecom-solar-radiation-pressure.ipynb)
 
 ::: satkit.propagate
 

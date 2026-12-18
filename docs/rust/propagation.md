@@ -11,15 +11,15 @@ The high-precision propagator integrates the full force model (spherical-harmoni
 
 ## Satellite properties: `SatProperties`
 
-Drag and radiation pressure come from a `SatProperties`, passed as `Some(&props)` (or `None` for neither). `SatPropertiesSimple::new(cd_a_over_m, cr_a_over_m)` holds constant values in m²/kg, with optional continuous thrust (`with_thrust`) and ECOM coefficients (`with_ecom`). Implement the `SatProperties` trait yourself for values that change with time or state (attitude-dependent area, a mass that decreases with thrust); its methods receive the time and the state.
+Drag and radiation pressure come from a `SatProperties`, passed as `Some(&props)` (or `None` for neither). `SatPropertiesSimple::new(cd_a_over_m, cr_a_over_m)` holds constant values in m²/kg, with optional continuous thrust (`with_thrust`) and ECOM coefficients (`with_ecom`). Implement the `SatProperties` trait yourself for values that change with time or state (attitude-dependent area, a mass that decreases with thrust); its methods receive the time and the state. See [User-Defined Forces](user-forces.md).
 
 ## `propagate` and dense output
 
-`orbitprop::propagate(&state, &begin, &end, &settings, satprops)` integrates a 6-vector state (GCRF position in m, velocity in m/s; `SimpleState`), or a 6×7 state whose last six columns carry the state transition matrix (`CovState`, initialized to identity). It can run backwards (`end` before `begin`). The `PropagationResult` holds the final state (`state_end`), step counts and, with `enable_interp`, the dense output: `interp(&t)` and `interp_batch(&times)` return the state at any time inside the interval without re-integrating.
+`orbitprop::propagate(&state, &begin, &end, &settings, satprops)` integrates a 6-vector state (GCRF position in m, velocity in m/s; `SimpleState`), or a 6×7 state whose last six columns carry the state transition matrix (`CovState`, initialized to identity). It can run backwards (`end` before `begin`). The `PropagationResult` holds the final state (`state_end`), step counts and, with `enable_interp`, the dense output: `interp(&t)` and `interp_batch(&times)` return the state at any time inside the interval without re-integrating. `oem::OEM::from_propagation` samples it into an [Orbit Ephemeris Message](oem.md).
 
 ## `SatState`: maneuvers and covariance
 
-`SatState` carries a time, a GCRF state, an optional 6×6 covariance and a list of impulsive maneuvers. `SatState::propagate(&t, Some(&settings), satprops)` splits the arc at each maneuver and applies its Δv, and propagates the covariance through the state transition matrix (P₁ = Φ P₀ Φᵀ). Set the covariance with `set_pos_uncertainty` / `set_vel_uncertainty` (1-σ values in GCRF, RTN, NTW or LVLH) or `set_cov`; add burns with `ImpulsiveManeuver::prograde`, `retrograde`, `radial_out`, `normal`, or a vector in a chosen frame.
+`SatState` carries a time, a GCRF state, an optional 6×6 covariance and a list of impulsive maneuvers. `SatState::propagate(&t, Some(&settings), satprops)` splits the arc at each maneuver and applies its Δv, and propagates the covariance through the state transition matrix (P₁ = Φ P₀ Φᵀ). Set the covariance with `set_pos_uncertainty` / `set_vel_uncertainty` (1-σ values in GCRF, RTN, NTW or LVLH) or `set_cov`; add burns with `ImpulsiveManeuver::prograde`, `retrograde`, `radial_out`, `normal`, or a vector in a chosen frame. See [Maneuvers and Covariance](satstate.md).
 
 ## Example
 
@@ -42,5 +42,6 @@ The drag figures depend on the space-weather record for June 2024. Build with `-
 ## See also
 
 - [Force Model](../guide/forces.md), [ODE Integrators](../guide/integrators.md), [State Vectors, STM & Covariance](../guide/satstate.md) and [Maneuver Coordinate Frames](../guide/maneuver_frames.md).
-- [GPS Example](../tutorials/GPS%20Example.ipynb), [Orbit Maneuvers](../tutorials/Orbit%20Maneuvers.ipynb) and [Covariance Propagation](../tutorials/Covariance%20Propagation.ipynb).
+- [GPS Example](../tutorials/gps-example.ipynb), [Orbit Maneuvers](../tutorials/orbit-maneuvers.ipynb) and [Covariance Propagation](../tutorials/covariance-propagation.ipynb).
+- [Maneuvers and Covariance](satstate.md), [User-Defined Forces](user-forces.md) and [Orbit Ephemeris Messages](oem.md).
 - [`orbitprop`](https://docs.rs/satkit/latest/satkit/orbitprop/) on docs.rs.

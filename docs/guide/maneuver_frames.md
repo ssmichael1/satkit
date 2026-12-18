@@ -107,7 +107,7 @@ class-level aliases that compare equal to `sk.frame.RTN`, so
 
 The same frames label state uncertainties (`satstate.set_pos_uncertainty(..., frame=...)`):
 see [State Vectors, STM & Covariance](satstate.md) and the
-[Covariance Propagation](../tutorials/Covariance Propagation.ipynb) tutorial.
+[Covariance Propagation](../tutorials/covariance-propagation.ipynb) tutorial.
 
 **When *not* to use RTN:**
 

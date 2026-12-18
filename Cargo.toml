@@ -68,6 +68,10 @@ required-features = ["chrono"]
 name = "jiff_interop"
 required-features = ["jiff"]
 
+[[example]]
+name = "oem"
+required-features = ["oem"]
+
 [features]
 default = ["omm-xml", "oem", "download"]
 omm-xml = ["dep:quick-xml"]

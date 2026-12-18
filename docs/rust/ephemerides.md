@@ -1,6 +1,6 @@
 # Sun, Moon and Ephemerides
 
-satkit has two sources of solar-system positions: the JPL Development Ephemerides (`jplephem`), accurate to meters but read from a large file, and analytic low-precision models (`lpephem`), which need no data and are good to tens of arcseconds (Sun) and a few arcminutes (Moon). The [Planetary Ephemerides](../tutorials/Planetary%20Ephemerides.ipynb) tutorial compares them.
+satkit has two sources of solar-system positions: the JPL Development Ephemerides (`jplephem`), accurate to meters but read from a large file, and analytic low-precision models (`lpephem`), which need no data and are good to tens of arcseconds (Sun) and a few arcminutes (Moon). The [Planetary Ephemerides](../tutorials/planetary-ephemerides.ipynb) tutorial compares them.
 
 ## Low-precision Sun and Moon: `lpephem`
 
@@ -46,5 +46,5 @@ AU in the DE440 header: 149597870.7 km
 
 ## See also
 
-- [Planetary Ephemerides](../tutorials/Planetary%20Ephemerides.ipynb), [Sunrise & Sunset](../tutorials/riseset.ipynb) and [Solar Eclipse Predictions](../tutorials/Solar%20Eclipse%20Predictions.ipynb).
+- [Planetary Ephemerides](../tutorials/planetary-ephemerides.ipynb), [Sunrise & Sunset](../tutorials/sun-moon-rise-set.ipynb) and [Solar Eclipse Predictions](../tutorials/solar-eclipse-predictions.ipynb).
 - [`jplephem`](https://docs.rs/satkit/latest/satkit/jplephem/) and [`lpephem`](https://docs.rs/satkit/latest/satkit/lpephem/) on docs.rs.

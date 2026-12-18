@@ -1745,12 +1745,15 @@ class time:
         - ``time(year, month, day)``: midnight at the start of the day
         - ``time(year, month, day, hour, min, sec)``: all six components
 
+        In the single-argument forms:
+
+        - ``string`` is a string representation of the time
+        - ``t`` is a ``satkit.time`` (copied), a ``datetime.datetime`` (as in
+          ``from_datetime``: a naive one is the machine's local time, an
+          aware one uses its own offset) or a ``numpy.datetime64`` (a UTC
+          label; ``NaT`` raises ``ValueError``)
+
         Args:
-            string: String representation of time
-            t: A ``satkit.time`` (copied), a ``datetime.datetime`` (as in
-                ``from_datetime``: a naive one is the machine's local time,
-                an aware one uses its own offset) or a ``numpy.datetime64``
-                (a UTC label; ``NaT`` raises ``ValueError``)
             year: Gregorian year (e.g., 2024)
             month: Gregorian month (1 = January, 2 = February, ...)
             day: Day of month, beginning with 1
@@ -4374,11 +4377,14 @@ class itrfcoord:
         keywords: a latitude and a longitude, both required, each in degrees
         or in radians, and optionally a height. The two forms cannot be mixed.
 
+        In the other forms:
+
+        - ``vec`` is the ITRF Cartesian location in meters (any real numeric
+          3-element array-like: numpy array, list or tuple)
+        - ``latitude_deg`` is the geodetic latitude in degrees, in [-90, 90]
+        - ``longitude_deg`` is the longitude in degrees
+
         Args:
-            vec: ITRF Cartesian location in meters (any real numeric
-                3-element array-like: numpy array, list or tuple)
-            latitude_deg: Geodetic latitude in degrees, in [-90, 90]
-            longitude_deg: Longitude in degrees
             latitude_rad: Geodetic latitude in radians, in [-pi/2, pi/2]
             longitude_rad: Longitude in radians
             altitude: Height above ellipsoid, meters. Default is 0

@@ -1,8 +1,19 @@
 name: Docs
 
+# The site documents the released package, so it is deployed when a release
+# lands on main (the commit that changes the version in Cargo.toml), not on
+# every push: pages for unreleased APIs would otherwise be live before the
+# release that has them. To publish a documentation fix between releases, run
+# this workflow by hand from main (that publishes main as it is).
+#
+# The trigger stays "push to main" because the github-pages environment only
+# accepts deployments from the main branch; a tag-triggered run would be
+# refused.
 on:
   push:
     branches: [main]
+    paths:
+      - Cargo.toml
   workflow_dispatch:
 
 permissions:
@@ -15,7 +26,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  release:
+    name: is this a release commit?
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: check
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] ||
+             git diff HEAD~1 HEAD -- Cargo.toml | grep -qE '^\+version = '; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cargo.toml changed without a version change; the site is not redeployed"
+          fi
+
   build:
+    needs: release
+    if: needs.release.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     # A normal run takes about four minutes
     timeout-minutes: 20
@@ -74,11 +106,19 @@ jobs:
           SATKIT_QUIET: "1"
         run: python docs/examples/gen_plots.py
 
+      # As in docs-check.yml: the GPS Example notebook downloads these when
+      # they are missing.
+      - name: Cache the GPS Example orbit files
+        uses: actions/cache@v6
+        with:
+          path: docs/tutorials/ESA0OPSFIN_*.SP3
+          key: gps-example-sp3-v1
+
       - name: Build docs
         env:
           SATKIT_DATA: ${{ github.workspace }}/astro-data
           SATKIT_QUIET: "1"
-        run: mkdocs build
+        run: mkdocs build --strict
 
       - name: Upload pages artifact
         uses: actions/upload-pages-artifact@v5

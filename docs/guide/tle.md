@@ -142,84 +142,10 @@ pos, vel = sk.sgp4(omms[0], sk.time(2024, 6, 1))
 
 A CelesTrak GP query with no `FORMAT` answers in CSV, which `omm_from_url()` reads; `TLE.from_url()` needs `FORMAT=tle` (or `3le` / `2le`), and gets HTTP 404 for an object numbered above 99,999 (see [Catalog numbers above 99,999](#catalog-numbers-above-99999)). CelesTrak rate-limits repeated identical queries, so save the response and reload it from disk rather than fetching on every run.
 
-## Example Usage
+## Worked examples
 
-### SGP4 from TLE lines
-
-```python
-import satkit as sk
-
-# The two-line element set
-# Let's pick a random Starlink satellite
-tle_lines = [
-    '0 STARLINK-30477',
-    '1 57912U 23146X   24099.49439401  .00006757  00000+0  51475-3 0  9997',
-    '2 57912  43.0018 157.5807 0001420 272.5369  87.5310 15.02537576 31746'
-]
-
-# Create a TLE object
-starlink30477 = sk.TLE.from_lines(tle_lines)[0]
-
-# The state is output in the "TEME" frame
-thetime = sk.time(2024, 4, 9, 12, 0, 0)
-pTEME, _vTEME = sk.sgp4(starlink30477, thetime)
-
-# Rotate to Earth-fixed (ITRF) and get geodetic coordinates
-pITRF = sk.frametransform.rotation(
-    from_frame=sk.frame.TEME, to_frame=sk.frame.ITRF, time=thetime,
-) * pTEME
-coord = sk.itrfcoord(pITRF)
-print(coord)
-# ITRFCoord(lat:  29.3890 deg, lon: 170.8051 deg, hae: 560.11 km)
-```
-
-### SGP4 from a URL (OMM)
-
-<!-- skip-test: needs the network (CelesTrak) -->
-```python
-import satkit as sk
-
-# Load ISS ephemeris as OMM from CelesTrak
-omms = sk.omm_from_url("https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=json")
-
-epoch = sk.time(omms[0]['EPOCH'])
-time_array = [epoch + sk.duration(minutes=i*10) for i in range(6)]
-
-# SGP4 propagation
-pTEME, _vTEME = sk.sgp4(omms[0], time_array)
-
-# Rotate to Earth-fixed and get geodetic coordinates
-pITRF = [
-    sk.frametransform.rotation(sk.frame.TEME, sk.frame.ITRF, t) * p
-    for t, p in zip(time_array, pTEME)
-]
-coord = [sk.itrfcoord(x) for x in pITRF]
-```
-
-### OMM from a local file, and conversion to a TLE
-
-<!-- test-setup
-import json
-import satkit as sk
-iss = sk.TLE.from_lines([
-    "ISS (ZARYA)",
-    "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9003",
-    "2 25544  51.6432 351.4697 0007417 130.5364 329.6482 15.48915330299357",
-])[0]
-with open("gp.json", "w") as f:
-    json.dump([iss.to_omm()], f)
--->
-```python
-import satkit as sk
-
-# JSON, XML or CSV, detected from the content; one dict per message
-omms = sk.omm_from_file("gp.json")
-
-# Everything the source provided is in the dict
-print(omms[0]["OBJECT_NAME"], omms[0].get("OBJECT_TYPE"), omms[0].get("RCS_SIZE"))
-
-# The same element set as a TLE object, and back again
-tle = sk.TLE.from_omm(omms[0])
-print("\n".join(tle.to_2line()))
-assert sk.TLE.from_omm(tle.to_omm()).to_2line() == tle.to_2line()
-```
+- [Two-Line Element Set](../tutorials/two-line-element-set.ipynb): SGP4 from TLE lines, rotation to the Earth-fixed frame, and a ground track.
+- [Orbital Mean-Element Message](../tutorials/orbital-mean-element-message.ipynb): SGP4 from an OMM dictionary; reading JSON, XML and CSV files; converting between an OMM and a TLE.
+- [TLE Fitting](../tutorials/tle-fitting.ipynb): fitting a TLE to state vectors.
+- [SGP4 vs Numerical Propagation](../tutorials/sgp4-vs-numerical-propagation.ipynb): how the two diverge.
+- Rust: [SGP4, TLEs and OMMs](../rust/sgp4.md).

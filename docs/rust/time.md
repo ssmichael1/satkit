@@ -1,6 +1,6 @@
 # Time and Time Scales
 
-`satkit::Instant` is a point in time, stored as integer TAI microseconds since 1970-01-01 00:00:00 TAI, and `satkit::Duration` is an exact microsecond interval. Arithmetic on them is integer arithmetic that counts leap seconds, and saturates at the ends of the ±292,000-year range (`checked_add` / `checked_sub` report overflow instead). The [Time Systems](../tutorials/Time%20Systems.ipynb) tutorial explains the scales and how satkit converts between them; this page shows the Rust API.
+`satkit::Instant` is a point in time, stored as integer TAI microseconds since 1970-01-01 00:00:00 TAI, and `satkit::Duration` is an exact microsecond interval. Arithmetic on them is integer arithmetic that counts leap seconds, and saturates at the ends of the ±292,000-year range (`checked_add` / `checked_sub` report overflow instead). The [Time Systems](../tutorials/time-systems.ipynb) tutorial explains the scales and how satkit converts between them; this page shows the Rust API.
 
 ## Time scales
 
@@ -77,5 +77,5 @@ MJD (TT) = 60476.500801, Sun distance = 1.5196e11 m
 
 ## See also
 
-- [Time Systems](../tutorials/Time%20Systems.ipynb): the scales, leap seconds, UT1 and TDB.
+- [Time Systems](../tutorials/time-systems.ipynb): the scales, leap seconds, UT1 and TDB.
 - [`Instant`](https://docs.rs/satkit/latest/satkit/struct.Instant.html), [`Duration`](https://docs.rs/satkit/latest/satkit/struct.Duration.html) and [`TimeScale`](https://docs.rs/satkit/latest/satkit/enum.TimeScale.html) on docs.rs.

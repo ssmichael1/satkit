@@ -93,7 +93,7 @@ Rust users can also implement `SatProperties::srp_ecom(&self, tm, state) -> Opti
 
 ## What to expect
 
-Fitting an initial state plus the reduced 5-parameter ECOM to 3 days of IGS final GPS orbits (`python/examples/ecom_gps_validation.py`, 12×12 gravity, no a-priori box-wing) reproduces the orbit at the accuracy of the IGS product itself — 5 cm 3D RMS versus 3.8 m for the cannonball — and predicts the next 24 h to a median 6–7 cm 3D across the constellation (2-day fits, ten satellites), against ~5 cm for the IGS ultra-rapid predicted product and 8–10 cm reported by [Duan & Hugentobler (2021)](references.md#duan2021) from 3-day arcs with a full analysis-centre force model. Beyond a few days the error grows along-track roughly as $t^2$: ~0.9 m at 7 days, 10 m after ~12 days and ~95 m at 30 days from a 3-day fit (~15 days and ~60 m from a 7-day fit), because the true coefficients drift with the Sun elevation angle β over weeks — which is exactly why analysis centres re-estimate them every day. Constant ECOM coefficients are a short-arc (days) model, not a month-long one. The [worked example notebook](../tutorials/ECOM%20Solar%20Radiation%20Pressure.ipynb) walks through the fit, the prediction and the constellation benchmark with plots.
+Fitting an initial state plus the reduced 5-parameter ECOM to 3 days of IGS final GPS orbits (`python/examples/ecom_gps_validation.py`, 12×12 gravity, no a-priori box-wing) reproduces the orbit at the accuracy of the IGS product itself — 5 cm 3D RMS versus 3.8 m for the cannonball — and predicts the next 24 h to a median 6–7 cm 3D across the constellation (2-day fits, ten satellites), against ~5 cm for the IGS ultra-rapid predicted product and 8–10 cm reported by [Duan & Hugentobler (2021)](references.md#duan2021) from 3-day arcs with a full analysis-centre force model. Beyond a few days the error grows along-track roughly as $t^2$: ~0.9 m at 7 days, 10 m after ~12 days and ~95 m at 30 days from a 3-day fit (~15 days and ~60 m from a 7-day fit), because the true coefficients drift with the Sun elevation angle β over weeks — which is exactly why analysis centres re-estimate them every day. Constant ECOM coefficients are a short-arc (days) model, not a month-long one. The [worked example notebook](../tutorials/ecom-solar-radiation-pressure.ipynb) walks through the fit, the prediction and the constellation benchmark with plots.
 
 ## Practical notes
 
@@ -102,6 +102,6 @@ SP3 epochs are in GPS time (`scale=timescale.GPS`), not UTC — reading them as 
 ## See Also
 
 - **Theory**: [Force Model](forces.md) — the cannonball term, shadow function and every other force this adds to.
-- **Worked example**: [ECOM fit to IGS GPS orbits](../tutorials/ECOM%20Solar%20Radiation%20Pressure.ipynb) (notebook) — fit, 30-day prediction and constellation benchmark against IGS orbits.
+- **Worked example**: [ECOM fit to IGS GPS orbits](../tutorials/ecom-solar-radiation-pressure.ipynb) (notebook) — fit, 30-day prediction and constellation benchmark against IGS orbits.
 - **API**: [`satkit.ecomparams`](../api/satprop.md#satkit.ecomparams), [`satkit.satproperties`](../api/satprop.md).
 - **References**: [Beutler et al. 1994](references.md#beutler1994), [Springer et al. 1999](references.md#springer1999), [Arnold et al. 2015](references.md#arnold2015), [Dach et al. 2015](references.md#dach2015).

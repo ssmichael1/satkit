@@ -417,7 +417,7 @@ t.to_mjd(sk.timescale.TT)          # to_mjd() alone means UTC
 sk.time.from_mjd(60310.0, sk.timescale.TT)
 ```
 
-See the [Time Systems tutorial](../tutorials/Time%20Systems.ipynb).
+See the [Time Systems tutorial](../tutorials/time-systems.ipynb).
 
 ### Adding a number to a time jumps by days
 

@@ -36,6 +36,14 @@ theme:
     - search.suggest
     - toc.follow
 
+# Orbit files the tutorials download next to themselves (and the SP3 cache of
+# the ECOM tutorial, over a gigabyte) are inputs, not pages: keep them out of
+# the built site.
+exclude_docs: |
+  tutorials/sp3-cache/
+  *.SP3
+  *.SP3.gz
+
 markdown_extensions:
   - admonition
   - pymdownx.details
@@ -107,57 +115,92 @@ plugins:
         - "tutorials/.ipynb_checkpoints/*"
         # Downloads a month of IGS SP3 files and runs several fits; committed
         # with stored outputs instead of executing at build time.
-        - "tutorials/ECOM Solar Radiation Pressure.ipynb"
+        - "tutorials/ecom-solar-radiation-pressure.ipynb"
+
+  # The tutorial notebooks were renamed from titles with spaces
+  # ("Time Systems.ipynb") to slugs; the old URLs redirect. A key is
+  # the old page as if it were Markdown, so that the redirect is written to
+  # <old name>/index.html.
+  - redirects:
+      redirect_maps:
+        "tutorials/Time Systems.md": tutorials/time-systems.ipynb
+        "tutorials/Quaternions.md": tutorials/quaternion-rotations.ipynb
+        "tutorials/Coordinate Frames.md": tutorials/coordinate-frames.ipynb
+        "tutorials/Geodetic Coordinates.md": tutorials/geodetic-coordinates.ipynb
+        "tutorials/Keplerian Elements.md": tutorials/keplerian-elements.ipynb
+        "tutorials/Two-Line Element Set.md": tutorials/two-line-element-set.ipynb
+        "tutorials/Orbital Mean-Element Message.md": tutorials/orbital-mean-element-message.ipynb
+        "tutorials/TLE Fitting.md": tutorials/tle-fitting.ipynb
+        "tutorials/SGP4 vs Numerical Propagation.md": tutorials/sgp4-vs-numerical-propagation.ipynb
+        "tutorials/GPS Example.md": tutorials/gps-example.ipynb
+        "tutorials/ECOM Solar Radiation Pressure.md": tutorials/ecom-solar-radiation-pressure.ipynb
+        "tutorials/Orbit Maneuvers.md": tutorials/orbit-maneuvers.ipynb
+        "tutorials/User-Defined Forces.md": tutorials/user-defined-forces.ipynb
+        "tutorials/Orbit Ephemeris Message.md": tutorials/orbit-ephemeris-message.ipynb
+        "tutorials/Covariance Propagation.md": tutorials/covariance-propagation.ipynb
+        "tutorials/Plots.md": tutorials/index.md
+        "tutorials/Satellite Ground Contacts.md": tutorials/satellite-ground-contacts.ipynb
+        "tutorials/Solar Eclipse Predictions.md": tutorials/solar-eclipse-predictions.ipynb
+        "tutorials/riseset.md": tutorials/sun-moon-rise-set.ipynb
+        "tutorials/Optical Observations of Satellites.md": tutorials/optical-observations-of-satellites.ipynb
+        "tutorials/Lambert Targeting.md": tutorials/lambert-targeting.ipynb
+        "tutorials/Planetary Ephemerides.md": tutorials/planetary-ephemerides.ipynb
+        "tutorials/Atmospheric Density.md": tutorials/atmospheric-density.ipynb
 
 nav:
   - Home: index.md
   - Getting Started:
       - Installation: getting-started/installation.md
+      - Quick Start: getting-started/quickstart.md
+      - Units and Conventions: getting-started/conventions.md
       - Data Files: getting-started/datafiles.md
       - Data Directories: getting-started/datadirs.md
       - Downloads and Refresh: getting-started/datadownloads.md
       - Data Coverage: getting-started/datacoverage.md
       - Troubleshooting & FAQ: getting-started/troubleshooting.md
-      - Migrating to 0.24 and 0.25: migration.md
-  - Learn:
+  - Tutorials:
       - tutorials/index.md
       - Foundations:
-          - Time Systems: tutorials/Time Systems.ipynb
-          - Quaternions: tutorials/Quaternions.ipynb
-          - Coordinate Frames: tutorials/Coordinate Frames.ipynb
-          - Geodetic Coordinates: tutorials/Geodetic Coordinates.ipynb
-          - "Theory: Keplerian Elements": guide/kepler.md
-          - Keplerian Elements: tutorials/Keplerian Elements.ipynb
+          - Time Systems: tutorials/time-systems.ipynb
+          - Quaternions: tutorials/quaternion-rotations.ipynb
+          - Coordinate Frames: tutorials/coordinate-frames.ipynb
+          - Geodetic Coordinates: tutorials/geodetic-coordinates.ipynb
+          - Keplerian Elements: tutorials/keplerian-elements.ipynb
       - SGP4 Propagation:
-          - "Theory: TLEs, SGP4 & OMMs": guide/tle.md
-          - Two-Line Element Set: tutorials/Two-Line Element Set.ipynb
-          - Orbital Mean-Element Message: tutorials/Orbital Mean-Element Message.ipynb
-          - TLE Fitting: tutorials/TLE Fitting.ipynb
-          - SGP4 vs Numerical Propagation: tutorials/SGP4 vs Numerical Propagation.ipynb
+          - Two-Line Element Set: tutorials/two-line-element-set.ipynb
+          - Orbital Mean-Element Message: tutorials/orbital-mean-element-message.ipynb
+          - TLE Fitting: tutorials/tle-fitting.ipynb
+          - SGP4 vs Numerical Propagation: tutorials/sgp4-vs-numerical-propagation.ipynb
       - Numerical Propagation:
-          - "Theory: Force Model": guide/forces.md
-          - "Theory: Empirical SRP (ECOM)": guide/ecom.md
-          - "Theory: ODE Integrators": guide/integrators.md
-          - "Theory: State Vectors, STM & Covariance": guide/satstate.md
-          - "Theory: Maneuver Coordinate Frames": guide/maneuver_frames.md
-          - "Validation: GMAT Comparison": guide/gmat_validation.md
-          - "GPS Example": tutorials/GPS Example.ipynb
-          - ECOM Solar Radiation Pressure: tutorials/ECOM Solar Radiation Pressure.ipynb
-          - Orbit Maneuvers: tutorials/Orbit Maneuvers.ipynb
-          - User-Defined Forces: tutorials/User-Defined Forces.ipynb
-          - Orbit Ephemeris Message: tutorials/Orbit Ephemeris Message.ipynb
+          - GPS Example: tutorials/gps-example.ipynb
+          - ECOM Solar Radiation Pressure: tutorials/ecom-solar-radiation-pressure.ipynb
+          - Orbit Maneuvers: tutorials/orbit-maneuvers.ipynb
+          - User-Defined Forces: tutorials/user-defined-forces.ipynb
+          - Orbit Ephemeris Message: tutorials/orbit-ephemeris-message.ipynb
+          - Covariance Propagation: tutorials/covariance-propagation.ipynb
       - Applications:
-          - Plots: tutorials/Plots.ipynb
-          - Satellite Ground Contacts: tutorials/Satellite Ground Contacts.ipynb
-          - Solar Eclipse Predictions: tutorials/Solar Eclipse Predictions.ipynb
-          - Sun & Moon Rise/Set: tutorials/riseset.ipynb
-          - Optical Observations: tutorials/Optical Observations of Satellites.ipynb
-      - Advanced Topics:
-          - "Theory: Lambert's Problem": guide/lambert.md
-          - Lambert Targeting: tutorials/Lambert Targeting.ipynb
-          - Planetary Ephemerides: tutorials/Planetary Ephemerides.ipynb
-          - Atmospheric Density: tutorials/Atmospheric Density.ipynb
-          - Covariance Propagation: tutorials/Covariance Propagation.ipynb
+          - Satellite Ground Contacts: tutorials/satellite-ground-contacts.ipynb
+          - Solar Eclipse Predictions: tutorials/solar-eclipse-predictions.ipynb
+          - Sun & Moon Rise/Set: tutorials/sun-moon-rise-set.ipynb
+          - Optical Observations: tutorials/optical-observations-of-satellites.ipynb
+      - Mission Design and Environment:
+          - Lambert Targeting: tutorials/lambert-targeting.ipynb
+          - Planetary Ephemerides: tutorials/planetary-ephemerides.ipynb
+          - Atmospheric Density: tutorials/atmospheric-density.ipynb
+  - Concepts:
+      - guide/index.md
+      - Orbits and Elements:
+          - Keplerian Elements: guide/kepler.md
+          - TLEs, SGP4 & OMMs: guide/tle.md
+          - Lambert's Problem: guide/lambert.md
+      - Numerical Propagation:
+          - Force Model: guide/forces.md
+          - Empirical SRP (ECOM): guide/ecom.md
+          - ODE Integrators: guide/integrators.md
+          - State Vectors, STM & Covariance: guide/satstate.md
+          - Maneuver Coordinate Frames: guide/maneuver_frames.md
+      - Validation:
+          - GMAT Comparison: guide/gmat_validation.md
       - References: guide/references.md
   - API Reference:
       - api/index.md
@@ -188,6 +231,12 @@ nav:
       - Coordinate Frames: rust/frames.md
       - SGP4, TLEs and OMMs: rust/sgp4.md
       - Numerical Propagation: rust/propagation.md
+      - Maneuvers and Covariance: rust/satstate.md
+      - User-Defined Forces: rust/user-forces.md
+      - Orbit Ephemeris Messages: rust/oem.md
       - Sun, Moon and Ephemerides: rust/ephemerides.md
       - Kepler and Lambert: rust/kepler-lambert.md
       - API Reference (docs.rs): rust/api.md
+  - Releases:
+      - Migrating to 0.24 and 0.25: migration.md
+      - Changelog: https://github.com/ssmichael1/satkit/blob/main/CHANGELOG.md

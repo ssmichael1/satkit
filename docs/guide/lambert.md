@@ -102,36 +102,7 @@ print(f"Departure velocity: {v1} m/s")
 print(f"Arrival velocity:   {v2} m/s")
 ```
 
-### Hohmann Transfer
-
-```python
-import satkit
-import numpy as np
-
-r1_mag = 7000e3   # LEO radius (meters)
-r2_mag = 42164e3  # GEO radius (meters)
-
-r1 = np.array([r1_mag, 0, 0])
-r2 = np.array([-r2_mag, 0, 0])  # 180-degree transfer
-
-# Hohmann transfer time
-a_transfer = (r1_mag + r2_mag) / 2
-tof = np.pi * np.sqrt(a_transfer**3 / satkit.consts.mu_earth)
-
-solutions = satkit.lambert(r1, r2, tof)
-v1, v2 = solutions[0]
-
-# Compute delta-v
-v_circ_1 = np.sqrt(satkit.consts.mu_earth / r1_mag)
-v_circ_2 = np.sqrt(satkit.consts.mu_earth / r2_mag)
-dv1 = np.linalg.norm(v1) - v_circ_1
-dv2 = v_circ_2 - np.linalg.norm(v2)
-print(f"Delta-v at departure: {dv1:.1f} m/s")
-print(f"Delta-v at arrival:   {dv2:.1f} m/s")
-print(f"Total delta-v:        {dv1 + dv2:.1f} m/s")
-```
-
-The arguments are documented in the [API reference](../api/lambert.md).
+The [Lambert Targeting](../tutorials/lambert-targeting.ipynb) tutorial works through transfers between circular orbits, a pork-chop plot and an Earth-to-Mars example, and [Orbit Maneuvers](../tutorials/orbit-maneuvers.ipynb) applies a Lambert solution as a pair of impulsive burns. The arguments are documented in the [API reference](../api/lambert.md).
 
 ### Return Value
 

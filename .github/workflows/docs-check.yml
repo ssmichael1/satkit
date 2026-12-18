@@ -87,21 +87,17 @@ jobs:
       - name: Generate static plots
         run: python docs/examples/gen_plots.py
 
+      # The GPS Example notebook downloads two ESA SP3 orbit files next to
+      # itself when they are missing; keep them between runs so that the build
+      # does not depend on that server each time.
+      - name: Cache the GPS Example orbit files
+        uses: actions/cache@v6
+        with:
+          path: docs/tutorials/ESA0OPSFIN_*.SP3
+          key: gps-example-sp3-v1
+
       # mkdocs.yml sets allow_errors: false, so a raising notebook fails the
-      # build. `--strict` is not used yet only because of the griffe and
-      # autorefs warnings about docstrings in python/satkit/satkit.pyi
-      # (parameter lists, one cross-reference); those are reported as
-      # annotations and every other WARNING or ERROR fails the job. Switch to
-      # `mkdocs build --strict` once the stubs are clean.
-      - name: Build docs (fail on any warning but the known stub ones)
-        shell: bash
-        run: |
-          set -o pipefail
-          mkdocs build 2>&1 | tee mkdocs.log
-          stub='^WARNING +- +(griffe: python/satkit/satkit\.pyi|mkdocs_autorefs: .* from .*python/satkit/satkit\.pyi)'
-          sed -E 's/\x1b\[[0-9;]*m//g' mkdocs.log | grep -E '^(WARNING|ERROR) ' > problems.log || true
-          grep -E "$stub" problems.log | sed -E 's/^WARNING +- +/::warning title=stub docstring::/' || true
-          if grep -vE "$stub" problems.log; then
-            echo "::error::the docs build logged the warnings/errors above"
-            exit 1
-          fi
+      # build, and --strict fails it on any warning (a broken link, a stub
+      # docstring griffe cannot parse).
+      - name: Build docs
+        run: mkdocs build --strict
