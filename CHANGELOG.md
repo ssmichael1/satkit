@@ -4,6 +4,10 @@ Only recent releases are listed. Older entries are in this file's git history (`
 
 ## Unreleased
 
+### Added
+
+- Python: `time.to_datetime64()` returns the instant as a `numpy.datetime64[us]` UTC label, the exact inverse of how a `datetime64` is read, and the static `time.datetime64_array(times)` converts a list or array of times to one `datetime64[us]` array ([#310](https://github.com/ssmichael1/satkit/pull/310))
+
 ### Changed
 
 - Docs: the site is reorganized into Tutorials and Concepts, with new Quick Start and Units and Conventions pages and three Rust pages (OEM, maneuvers and covariance, user-defined forces); tutorial notebooks are renamed to slugs with redirects from the old URLs, the Plots tutorial is folded into its topics, and the site now deploys on release and builds with `--strict` ([#308](https://github.com/ssmichael1/satkit/pull/308))
