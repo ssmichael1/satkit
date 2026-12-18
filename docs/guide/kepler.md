@@ -3,7 +3,7 @@
 This page describes the classical (Keplerian) orbital element set used by
 [`satkit.kepler`](../api/kepler.md) (Rust: `satkit::kepler::Kepler`), the
 conventions it follows, and what it does *not* do. For a worked notebook see
-the [Keplerian Elements tutorial](../tutorials/Keplerian%20Elements.ipynb).
+the [Keplerian Elements tutorial](../tutorials/keplerian-elements.ipynb).
 
 ## The Element Set
 
@@ -154,46 +154,10 @@ combinations directly in every case.
   number of seconds raises `ValueError`. For anything beyond a quick
   look, use the numerical propagator ([Force Model](forces.md)).
 
-## Examples
+## Worked examples
 
-=== "Python"
-
-    ```python
-    import math
-    import numpy as np
-    import satkit as sk
-
-    # Sun-synchronous-ish LEO, located by mean anomaly
-    k = sk.kepler(
-        a=7000.0e3,
-        eccen=0.001,
-        incl=math.radians(98.0),
-        raan=math.radians(45.0),
-        argp=0.0,
-        mean_anomaly=math.radians(30.0),
-    )
-    print(f"period = {k.period / 60:.2f} min, nu = {math.degrees(k.nu):.3f} deg")
-
-    # Elements -> GCRF state -> elements
-    r, v = k.to_pv()
-    k2 = sk.kepler.from_pv(r, v)
-    assert abs(k2.a - k.a) < 1e-3
-
-    # Two-body propagation by a quarter period
-    k3 = k.propagate(k.period / 4)
-    print(f"mean anomaly after T/4 = {math.degrees(k3.mean_anomaly):.3f} deg")
-
-    # An osculating snapshot of a numerically propagated state
-    t0 = sk.time(2024, 1, 1)
-    state = sk.satstate(t0, r, v)
-    state1 = state.propagate(t0 + sk.duration.from_hours(1))
-    k_osc = sk.kepler.from_pv(state1.pos, state1.vel)
-    print(f"osculating a after 1 h: {k_osc.a / 1e3:.3f} km")
-    ```
-
-=== "Rust"
-
-    A complete program, with Lambert targeting: [Kepler and Lambert](../rust/kepler-lambert.md).
+- [Keplerian Elements](../tutorials/keplerian-elements.ipynb): creating elements, converting to and from position and velocity, two-body propagation, and a comparison with the numerical propagator.
+- Rust: [Kepler and Lambert](../rust/kepler-lambert.md), a complete program.
 
 ## References
 

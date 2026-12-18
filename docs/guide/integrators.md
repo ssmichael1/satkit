@@ -139,7 +139,7 @@ controller and the error tolerances are unchanged; only the starting point is.
 
 ## See Also
 
-- **Tutorial**: [GPS Example](../tutorials/GPS Example.ipynb) — runs all integrators against the same GPS arc and compares accuracy / cost.
+- **Tutorial**: [GPS Example](../tutorials/gps-example.ipynb) — runs all integrators against the same GPS arc and compares accuracy / cost.
 - **Theory**: [Force Model](forces.md) for the right-hand side of the ODE; [State Vectors, STM & Covariance](satstate.md) for what's being integrated.
 - **Validation**: [GMAT Comparison](gmat_validation.md) — 7-day agreement with NASA GMAT's RK89 propagator across LEO to cislunar orbits.
 - **API**: [`satkit.integrator`](../api/satprop.md), [`satkit.propsettings`](../api/satprop.md).

@@ -1,6 +1,6 @@
 # Rust Quick Start
 
-satkit is a Rust library first; the Python package is a binding over it. This section covers using the crate directly. Everything in [Learn](../tutorials/index.md) applies to both languages, since the models and conventions are the same; the pages here show the Rust API for each topic, with complete programs you can run.
+satkit is a Rust library first; the Python package is a binding over it. This section covers using the crate directly. Everything in [Tutorials](../tutorials/index.md) and [Concepts](../guide/index.md) applies to both languages, since the models and conventions are the same; the pages here show the Rust API for each topic, with complete programs you can run.
 
 ## Add the crate
 
@@ -106,6 +106,9 @@ Every program on these pages is a file in [`examples/`](https://github.com/ssmic
 | [Coordinate Frames](frames.md) | `frames` | EOP for exact ITRF rotations |
 | [SGP4, TLEs and OMMs](sgp4.md) | `sgp4_tle` | EOP for the TEME → ITRF / GCRF rotations |
 | [Numerical Propagation](propagation.md) | `propagate_leo` | JPL ephemeris, EOP, space weather |
+| [Maneuvers and Covariance](satstate.md) | `satstate_maneuver` | JPL ephemeris, EOP |
+| [User-Defined Forces](user-forces.md) | `user_force` | EOP |
+| [Orbit Ephemeris Messages](oem.md) | `oem` | JPL ephemeris, EOP; the `oem` feature (default) |
 | [Sun, Moon and Ephemerides](ephemerides.md) | `sun_moon`, `ephemeris` | nothing; JPL ephemeris for `ephemeris` |
 | [Kepler and Lambert](kepler-lambert.md) | `kepler_lambert` | nothing |
 

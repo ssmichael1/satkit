@@ -94,7 +94,7 @@ the frame the sigmas were actually specified in. RTN's $\hat{R}$ is exactly
 along the position and NTW's $\hat{T}$ is exactly along the velocity; the
 two differ by the flight-path angle, so on eccentric orbits a covariance
 diagonal in one is not diagonal in the other. The
-[Covariance Propagation](../tutorials/Covariance Propagation.ipynb) tutorial
+[Covariance Propagation](../tutorials/covariance-propagation.ipynb) tutorial
 compares them on an eccentric orbit.
 
 Uncertainties and maneuvers accept `GCRF`, `RTN` (= RSW = RIC), `NTW` and `LVLH`; the [Maneuver Coordinate Frames](maneuver_frames.md) guide compares them and says which to use.
@@ -126,7 +126,7 @@ Multiple maneuvers can be added and will be applied in chronological order. Back
 
 ## See Also
 
-- **Tutorial**: [Orbit Maneuvers](../tutorials/Orbit Maneuvers.ipynb) — impulsive maneuver examples; [Covariance Propagation](../tutorials/Covariance Propagation.ipynb) — STM-based covariance evolution.
+- **Tutorial**: [Orbit Maneuvers](../tutorials/orbit-maneuvers.ipynb) — impulsive maneuver examples; [Covariance Propagation](../tutorials/covariance-propagation.ipynb) — STM-based covariance evolution.
 - **Theory**: [Force Model](forces.md) for what's being integrated; [ODE Integrators](integrators.md) for the integration mechanics; [Maneuver Coordinate Frames](maneuver_frames.md) for RTN/NTW/LVLH definitions.
 - **API**: [`satkit.satstate`](../api/satstate.md), [`satkit.propagate`](../api/satprop.md).
 - **References**: [Montenbruck & Gill 2000](references.md#montenbruck2000) Ch. 7–8; [Tapley, Schutz & Born 2004](references.md#tapley2004); [CCSDS 502.0-B-3](references.md#ccsds502).

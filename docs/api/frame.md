@@ -52,10 +52,10 @@ RTN follows the CCSDS Orbit Data Messages convention ([CCSDS 502.0-B-3](../guide
 same enum value as `frame.RTN`, so `sk.frame.RSW == sk.frame.RTN` is
 `True` and all three can be used interchangeably.
 
-The [Coordinate Frames](../tutorials/Coordinate Frames.ipynb) tutorial
+The [Coordinate Frames](../tutorials/coordinate-frames.ipynb) tutorial
 describes both groups in more detail, [Frame Transforms](frametransform.md)
 covers which function rotates between which frames, and
-[Theory: Maneuver Coordinate Frames](../guide/maneuver_frames.md) compares
+[Maneuver Coordinate Frames](../guide/maneuver_frames.md) compares
 the satellite frames for maneuvers and covariance.
 
 ## Enum reference

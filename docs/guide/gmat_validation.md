@@ -126,6 +126,6 @@ All 25 cases regenerate in a few minutes (the drag cases also need CelesTrak's `
 ## See Also
 
 - **Theory**: [Force Model](forces.md) for each term being compared; [ODE Integrators](integrators.md) for the replay settings.
-- **Tutorial**: [GPS Example](../tutorials/GPS Example.ipynb) — validation of a different kind, fitting a GPS orbit against ESA SP3 truth.
-- **Tutorial**: [SGP4 vs Numerical Propagation](../tutorials/SGP4 vs Numerical Propagation.ipynb).
+- **Tutorial**: [GPS Example](../tutorials/gps-example.ipynb) — validation of a different kind, fitting a GPS orbit against ESA SP3 truth.
+- **Tutorial**: [SGP4 vs Numerical Propagation](../tutorials/sgp4-vs-numerical-propagation.ipynb).
 - **References**: [GMAT Mathematical Specifications](references.md#gmatspec); [Hughes et al. 2014](references.md#hughes2014); [Petit & Luzum 2010](references.md#petit2010); [Park et al. 2021](references.md#park2021).

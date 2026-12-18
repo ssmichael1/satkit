@@ -138,7 +138,7 @@ Toggle with `use_relativistic_correction` (default `True`).
 
 ## Continuous Thrust
 
-Constant acceleration in a chosen frame (used to model low-thrust maneuvers or — in orbit-determination contexts — *empirical accelerations*: a fitted catch-all that absorbs un-modeled physics). See [`satkit.thrust`](../api/satprop.md) and the [GPS Example tutorial](../tutorials/GPS Example.ipynb) for usage.
+Constant acceleration in a chosen frame (used to model low-thrust maneuvers or — in orbit-determination contexts — *empirical accelerations*: a fitted catch-all that absorbs un-modeled physics). See [`satkit.thrust`](../api/satprop.md) and the [GPS Example tutorial](../tutorials/gps-example.ipynb) for usage.
 
 ## User-Defined Forces
 
@@ -178,7 +178,7 @@ res = sk.propagate(
 )
 ```
 
-The [User-Defined Forces tutorial](../tutorials/User-Defined Forces.ipynb) works through an electric thruster whose acceleration grows as propellant is used, and checks it against the analytic spiral.
+The [User-Defined Forces tutorial](../tutorials/user-defined-forces.ipynb) works through an electric thruster whose acceleration grows as propellant is used, and checks it against the analytic spiral.
 
 Things to know:
 
@@ -202,9 +202,15 @@ The plot below, modeled on Fig. 3.1 of [Montenbruck & Gill (2000)](references.md
 
 ![Acceleration vs Altitude](../images/force_vs_altitude.svg)
 
+- **Gravity** dominates at all altitudes.
+- **J2** (Earth's oblateness) is the largest perturbation, about 1000 times stronger than the higher-order terms.
+- **Atmospheric drag** is significant below about 800 km and varies with the solar cycle (the maximum and minimum curves).
+- **Solar radiation pressure** is roughly constant with altitude.
+- **Third-body** effects (Sun, Moon) grow with altitude as the satellite moves further from the Earth.
+
 ## See Also
 
-- **Tutorial**: [GPS Example](../tutorials/GPS Example.ipynb) — fits a GPS orbit against ESA SP3 truth and walks through the empirical-acceleration concept.
+- **Tutorial**: [GPS Example](../tutorials/gps-example.ipynb) — fits a GPS orbit against ESA SP3 truth and walks through the empirical-acceleration concept.
 - **Theory**: [ODE Integrators](integrators.md) for the integration mechanics; [State Vectors, STM & Covariance](satstate.md) for state representation and covariance propagation.
 - **Validation**: [GMAT Comparison](gmat_validation.md) — how this force model agrees with NASA GMAT across seven orbital regimes, and which terms account for the remaining differences.
 - **API**: [`satkit.propagate`](../api/satprop.md), [`satkit.propsettings`](../api/satprop.md), [`satkit.satproperties`](../api/satprop.md).
