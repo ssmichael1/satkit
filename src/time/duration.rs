@@ -7,7 +7,11 @@
 /// microsecond. The range is about ±292,000 years; `+` and `-` saturate at
 /// its ends (never panic, never wrap) and [`checked_add`](Self::checked_add) /
 /// [`checked_sub`](Self::checked_sub) return `None` instead.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+///
+/// A NaN passed to a floating-point constructor (or to `*` / `/`) gives a
+/// zero duration and an infinity saturates; a duration has no invalid
+/// value, so check untrusted floats with `is_finite()` first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Duration {
     pub usec: i64,
 }
@@ -149,28 +153,29 @@ impl Duration {
 }
 
 impl std::fmt::Display for Duration {
+    /// Under one second, a count of microseconds (`250 usec`); otherwise
+    /// days, hours, minutes and seconds (`1 minutes 30.000000 seconds`).
+    /// A negative duration is the same with a leading minus sign
+    /// (`-1 minutes 30.000000 seconds`).
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        if self.usec < 1_000_000 {
-            return write!(f, "{} usec", self.usec);
-        } else {
-            let mut rem = self.usec;
-            if rem >= 86_400_000_000 {
-                let days = rem / 86_400_000_000;
-                write!(f, "{} days ", days)?;
-                rem -= days * 86_400_000_000;
-            }
-            if rem >= 3_600_000_000 {
-                let hours = rem / 3_600_000_000;
-                write!(f, "{} hours ", hours)?;
-                rem -= hours * 3_600_000_000;
-            }
-            if rem >= 60_000_000 {
-                let minutes = rem / 60_000_000;
-                write!(f, "{} minutes ", minutes)?;
-                rem -= minutes * 60_000_000;
-            }
-            write!(f, "{:.6} seconds", rem as f64 / 1_000_000.0)?;
+        if self.usec < 0 {
+            f.write_str("-")?;
         }
-        Ok(())
+        // `unsigned_abs`: the magnitude of `i64::MIN` does not fit an i64
+        let mut rem = self.usec.unsigned_abs();
+        if rem < 1_000_000 {
+            return write!(f, "{} usec", rem);
+        }
+        for (unit, name) in [
+            (86_400_000_000, "days"),
+            (3_600_000_000, "hours"),
+            (60_000_000, "minutes"),
+        ] {
+            if rem >= unit {
+                write!(f, "{} {} ", rem / unit, name)?;
+                rem %= unit;
+            }
+        }
+        write!(f, "{:.6} seconds", rem as f64 / 1_000_000.0)
     }
 }

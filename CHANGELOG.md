@@ -7,6 +7,7 @@ Only recent releases are listed. Older entries are in this file's git history (`
 ### Changed
 
 - Docs: the site is reorganized into Tutorials and Concepts, with new Quick Start and Units and Conventions pages and three Rust pages (OEM, maneuvers and covariance, user-defined forces); tutorial notebooks are renamed to slugs with redirects from the old URLs, the Plots tutorial is folded into its topics, and the site now deploys on release and builds with `--strict` ([#308](https://github.com/ssmichael1/satkit/pull/308))
+- Time robustness: a NaN passed to a floating-point `Instant` constructor gives `Instant::INVALID` (was 1970-01-01 or 1858-11-17), whose MJD, JD and Unix time are NaN, with new `Instant::is_valid()`; `Debug` for `Instant` shows microseconds; a negative `Duration` (Python `duration`) prints as days, hours, minutes and seconds with a minus sign; `Instant::now()` no longer panics when the system clock is before 1970; `Instant` and `Duration` implement `Hash`, and `Duration` gains `Default`, `Neg`, `* f64`, `/ f64` and `Sum` ([#311](https://github.com/ssmichael1/satkit/pull/311))
 
 ## 0.25.0 - 2026-12-06
 

@@ -579,3 +579,23 @@ Three of the changes above reach the Rust API, and one more is Rust-only:
   `rust-version` in `Cargo.toml`: numeris 0.7 selects its SIMD kernels at run
   time, and the AVX-512 intrinsics they use were stabilized in 1.89. The
   published wheels are unaffected.
+
+## After 0.25
+
+- **Rust: a NaN time is `Instant::INVALID`, not an epoch.**
+  `Instant::from_unixtime`, the MJD and JD constructors,
+  `from_gps_week_and_second` and `add_utc_days` return `Instant::INVALID` for
+  a NaN argument (they returned 1970-01-01, 1858-11-17 or the unchanged
+  time), and `as_mjd_with_scale`, `as_jd_with_scale` and `as_unixtime` of
+  `Instant::INVALID` are NaN (they were large negative numbers). Python
+  already raised `ValueError` for NaN and is unchanged. **Do this:** test
+  with the new `Instant::is_valid()` where a time comes from untrusted
+  floats.
+- **Rust: `Debug` for `Instant` changed** from
+  `Instant { year: 2024, month: 6, …, second: 00.000 }` to
+  `Instant(2024-06-15T12:00:00.000000Z)`, so that instants a microsecond
+  apart print differently. **Do this:** update snapshot tests that compare
+  the debug text.
+- **A negative duration prints differently.** `str(duration(seconds=-90))`
+  (Rust `Display`) is `-1 minutes 30.000000 seconds`; it was
+  `-90000000 usec`. Positive durations are unchanged.

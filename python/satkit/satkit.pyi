@@ -2828,8 +2828,9 @@ class duration:
               when the result is beyond about ±292,000 years (it used to wrap around)
             - ``str()`` of a duration of a second or more lists the non-zero
               days, hours and minutes, then the seconds with six decimals;
-              a shorter (or negative) one prints as whole microseconds
-              (``500000 usec``)
+              a shorter one prints as whole microseconds
+              (``500000 usec``); a negative one is the same with a
+              leading minus sign
 
         Raises:
             TypeError: If an argument is not a real number, or

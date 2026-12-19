@@ -119,6 +119,62 @@ impl std::ops::Sub<Self> for Duration {
     }
 }
 
+impl std::ops::Neg for Duration {
+    type Output = Self;
+
+    /// Saturating: the negative of the lowest duration is the highest.
+    fn neg(self) -> Self {
+        Self {
+            usec: self.usec.saturating_neg(),
+        }
+    }
+}
+
+/// Scale a duration, rounding to the nearest microsecond. The product
+/// saturates at the ends of the range; a NaN factor gives zero.
+impl std::ops::Mul<f64> for Duration {
+    type Output = Self;
+
+    fn mul(self, rhs: f64) -> Self {
+        Self {
+            usec: super::instant::round_us(self.usec as f64 * rhs),
+        }
+    }
+}
+
+impl std::ops::Mul<Duration> for f64 {
+    type Output = Duration;
+
+    fn mul(self, rhs: Duration) -> Duration {
+        rhs * self
+    }
+}
+
+/// Divide a duration, rounding to the nearest microsecond. Dividing by
+/// zero saturates (a zero duration stays zero); a NaN divisor gives zero.
+impl std::ops::Div<f64> for Duration {
+    type Output = Self;
+
+    fn div(self, rhs: f64) -> Self {
+        Self {
+            usec: super::instant::round_us(self.usec as f64 / rhs),
+        }
+    }
+}
+
+/// Sum of durations, saturating like `+`.
+impl std::iter::Sum for Duration {
+    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(Self::zero(), |a, b| a + b)
+    }
+}
+
+impl<'a> std::iter::Sum<&'a Self> for Duration {
+    fn sum<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
+        iter.fold(Self::zero(), |a, b| a + *b)
+    }
+}
+
 impl Instant {
     /// `self + d`, or `None` if the result is outside the representable
     /// range (about ±292,000 years around 2000). The `+` operator saturates
