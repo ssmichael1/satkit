@@ -7,6 +7,7 @@ Only recent releases are listed. Older entries are in this file's git history (`
 ### Changed
 
 - Docs: the site is reorganized into Tutorials and Concepts, with new Quick Start and Units and Conventions pages and three Rust pages (OEM, maneuvers and covariance, user-defined forces); tutorial notebooks are renamed to slugs with redirects from the old URLs, the Plots tutorial is folded into its topics, and the site now deploys on release and builds with `--strict` ([#308](https://github.com/ssmichael1/satkit/pull/308))
+- Tests: the naive-datetime property test builds its local time with the right `fold`, so the weekly deep run no longer fails in the repeated hour at the end of DST ([#312](https://github.com/ssmichael1/satkit/pull/312))
 
 ## 0.25.0 - 2026-12-06
 
