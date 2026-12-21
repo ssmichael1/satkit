@@ -1188,3 +1188,114 @@ fn test_as_datetime_with_scale_round_trip() {
         (2017, 1, 1, 0, 0, 36.5)
     );
 }
+
+/// NaN into a floating-point constructor is `Instant::INVALID`, and the
+/// floating-point conversions of that are NaN: a NaN time stays NaN
+/// instead of becoming 1970-01-01 or 1858-11-17.
+#[test]
+fn nan_is_invalid_and_stays_nan() {
+    let nan = f64::NAN;
+    for t in [
+        Instant::from_unixtime(nan),
+        Instant::from_mjd_utc(nan),
+        Instant::from_jd_utc(nan),
+        Instant::from_mjd_with_scale(nan, TimeScale::TT),
+        Instant::from_jd_with_scale(nan, TimeScale::TDB),
+        Instant::from_gps_week_and_second(2000, nan),
+        Instant::J2000.add_utc_days(nan),
+        Instant::INVALID.add_utc_days(1.0),
+    ] {
+        assert_eq!(t, Instant::INVALID);
+        assert!(!t.is_valid());
+        assert!(t.as_unixtime().is_nan());
+        for scale in [
+            TimeScale::UTC,
+            TimeScale::TAI,
+            TimeScale::TT,
+            TimeScale::GPS,
+            TimeScale::UT1,
+            TimeScale::TDB,
+        ] {
+            assert!(t.as_mjd_with_scale(scale).is_nan(), "{scale:?}");
+            assert!(t.as_jd_with_scale(scale).is_nan(), "{scale:?}");
+        }
+    }
+    assert!(Instant::from_datetime(2024, 1, 1, 0, 0, nan).is_err());
+
+    // Finite input is untouched, and the epochs NaN used to give are valid
+    for t in [
+        Instant::from_unixtime(0.0),
+        Instant::from_mjd_utc(0.0),
+        Instant::J2000,
+        Instant::new(i64::MIN + 1),
+        Instant::new(i64::MAX),
+    ] {
+        assert!(t.is_valid());
+        assert!(!t.as_mjd_utc().is_nan());
+    }
+    assert_eq!(Instant::from_unixtime(0.0), Instant::UNIX_EPOCH);
+    assert_eq!(Instant::from_mjd_utc(0.0), Instant::MJD_EPOCH);
+}
+
+/// `Debug` shows every microsecond, so instants that differ print
+/// differently; it showed milliseconds.
+#[test]
+fn debug_shows_microseconds() {
+    let a = Instant::from_datetime(2024, 6, 15, 12, 0, 0.0).unwrap();
+    let b = a + Duration::from_microseconds(1);
+    assert_eq!(format!("{a:?}"), "Instant(2024-06-15T12:00:00.000000Z)");
+    assert_eq!(format!("{b:?}"), "Instant(2024-06-15T12:00:00.000001Z)");
+    assert_eq!(format!("{:?}", Instant::INVALID), "Instant(INVALID)");
+}
+
+/// A negative duration prints like its magnitude with a minus sign; it
+/// printed as a bare count of microseconds whatever its size.
+#[test]
+fn duration_display() {
+    for (us, s) in [
+        (0, "0 usec"),
+        (250, "250 usec"),
+        (-250, "-250 usec"),
+        (90_000_000, "1 minutes 30.000000 seconds"),
+        (-90_000_000, "-1 minutes 30.000000 seconds"),
+        (1_000_000, "1.000000 seconds"),
+        (
+            2 * 86_400_000_000 + 3 * 3_600_000_000 + 4 * 60_000_000 + 5_500_000,
+            "2 days 3 hours 4 minutes 5.500000 seconds",
+        ),
+        (-86_400_000_000, "-1 days 0.000000 seconds"),
+    ] {
+        assert_eq!(Duration::from_microseconds(us).to_string(), s);
+    }
+    // The magnitude of the lowest duration does not fit an i64
+    assert!(Duration::from_microseconds(i64::MIN)
+        .to_string()
+        .starts_with("-106751991 days "));
+}
+
+#[test]
+fn duration_traits_and_operators() {
+    use std::collections::HashSet;
+    let d = Duration::from_seconds(90.0);
+    assert_eq!(-d, Duration::from_seconds(-90.0));
+    assert_eq!(
+        -Duration::from_microseconds(i64::MIN),
+        Duration::from_microseconds(i64::MAX)
+    );
+    assert_eq!(d * 2.0, Duration::from_seconds(180.0));
+    assert_eq!(0.5 * d, Duration::from_seconds(45.0));
+    assert_eq!(d / 4.0, Duration::from_seconds(22.5));
+    assert_eq!((d * 1.0e30).usec, i64::MAX);
+    assert_eq!((d / 0.0).usec, i64::MAX);
+    assert_eq!(d * f64::NAN, Duration::zero());
+    assert_eq!(Duration::default(), Duration::zero());
+    let parts = [d, d, -d];
+    assert_eq!(parts.iter().sum::<Duration>(), d);
+    assert_eq!(parts.into_iter().sum::<Duration>(), d);
+
+    let t = Instant::from_datetime(2024, 6, 15, 12, 0, 0.0).unwrap();
+    let set: HashSet<Instant> = [t, t + d, t, t + d - d].into_iter().collect();
+    assert_eq!(set.len(), 2);
+    let set: HashSet<Duration> = [d, d * 1.0, -d].into_iter().collect();
+    assert_eq!(set.len(), 2);
+}

@@ -43,7 +43,20 @@ fn days_in_month(year: i32, month: i32) -> i32 {
 /// panics, never wraps); [`checked_add`](Self::checked_add) and
 /// [`checked_sub`](Self::checked_sub) return `None` instead.
 ///
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+/// # Invalid input
+/// The floating-point constructors ([`from_unixtime`](Self::from_unixtime),
+/// the MJD / JD constructors, [`from_gps_week_and_second`](Self::from_gps_week_and_second),
+/// [`add_utc_days`](Self::add_utc_days)) return [`Instant::INVALID`] for a
+/// NaN argument, and the floating-point conversions of an invalid instant
+/// (MJD, JD, Unix time) are NaN, so a NaN that enters as a time comes out
+/// as NaN instead of as a plausible date. Check with
+/// [`is_valid`](Self::is_valid).
+///
+/// # Leap seconds
+/// The leap-second table is compiled in (last entry 2017-01-01); a newly
+/// announced leap second needs a new release of the crate.
+///
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Instant {
     /// TAI microseconds since 1970-01-01 00:00:00 TAI (the TAI MJD is
     /// `40587 + raw / 86400e6`). This is not Unix time: 1970-01-01 00:00:00
@@ -364,6 +377,9 @@ impl Instant {
     /// A new Instant object
     ///
     pub fn from_gps_week_and_second(week: i32, sow: f64) -> Self {
+        if sow.is_nan() {
+            return Self::INVALID;
+        }
         // Saturating: an absurd week count clamps instead of overflowing
         // (which would panic in debug builds and wrap in release)
         let raw = (week as i64)
@@ -385,8 +401,12 @@ impl Instant {
     /// Unixtime is the number of non-leap seconds since Jan 1 1970 00:00:00 UTC
     /// (Leap seconds are ignored!!)
     ///
-    /// The value is rounded to the nearest microsecond.
+    /// The value is rounded to the nearest microsecond. NaN gives
+    /// [`Instant::INVALID`].
     pub fn from_unixtime(unixtime: f64) -> Self {
+        if unixtime.is_nan() {
+            return Self::INVALID;
+        }
         Self::from_unixtime_microseconds(round_us(unixtime * 1.0e6))
     }
 
@@ -428,7 +448,11 @@ impl Instant {
     ///
     /// The result is the `f64` nearest the exact (whole-microsecond) value,
     /// so `from_unixtime(1678014225.453).as_unixtime()` is `1678014225.453`.
+    /// NaN for [`Instant::INVALID`].
     pub fn as_unixtime(&self) -> f64 {
+        if !self.is_valid() {
+            return f64::NAN;
+        }
         // Divide rather than multiply by 1.0e-6: the microsecond count and
         // 1.0e6 are both exact in f64, so the quotient is correctly rounded,
         // while 1.0e-6 is not exact and the product can be one ulp off
@@ -451,7 +475,31 @@ impl Instant {
         raw: 315964819000000,
     };
 
+    /// The invalid instant: what the floating-point constructors return
+    /// for NaN, and what [`TimeScale::Invalid`] maps to.
+    ///
+    /// It is the lowest representable value (`raw == i64::MIN`), so it
+    /// sorts before every other instant, and it is also where subtraction
+    /// saturates: a time that underflowed the range is invalid too. Its
+    /// floating-point conversions (MJD, JD, Unix time) are NaN; its calendar
+    /// date is a meaningless one in the year −290308. Test for it with
+    /// [`Self::is_valid`].
     pub const INVALID: Self = Self { raw: i64::MIN };
+
+    /// `false` for [`Instant::INVALID`], `true` for every other instant.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use satkit::Instant;
+    /// assert!(Instant::J2000.is_valid());
+    /// assert!(!Instant::from_unixtime(f64::NAN).is_valid());
+    /// assert!(Instant::from_unixtime(f64::NAN).as_mjd_utc().is_nan());
+    /// ```
+    #[inline]
+    pub const fn is_valid(&self) -> bool {
+        self.raw != i64::MIN
+    }
 
     /// Modified Julian day epoch is
     /// 1858-11-17 00:00:00 UTC
@@ -574,8 +622,13 @@ impl Instant {
     /// * `scale` - The time scale to use
     ///
     /// # Returns
-    /// A new Instant object representing the given MJD at given time scale
+    /// A new Instant object representing the given MJD at given time scale;
+    /// [`Instant::INVALID`] if `mjd` is NaN
     pub fn from_mjd_with_scale(mjd: f64, scale: TimeScale) -> Self {
+        // NaN would otherwise round to 0, i.e. 1858-11-17
+        if mjd.is_nan() {
+            return Self::INVALID;
+        }
         // Rounded to the nearest microsecond. The float-to-i64 conversion
         // saturates for out-of-range MJD values, and the epoch-offset
         // additions below saturate as well.
@@ -669,9 +722,14 @@ impl Instant {
     /// * `days` - The number of days to add
     ///
     /// # Returns
-    /// A new Instant object representing the new time
+    /// A new Instant object representing the new time;
+    /// [`Instant::INVALID`] if `days` is NaN
     ///
     pub fn add_utc_days(&self, days: f64) -> Self {
+        // NaN would otherwise round to 0 days and return `self` unchanged
+        if days.is_nan() || !self.is_valid() {
+            return Self::INVALID;
+        }
         // On the UTC (leap-second-free) basis, in integer microseconds; the
         // day count is rounded to the nearest microsecond.
         let utc = self.raw.saturating_sub(microleapseconds(self.raw));
@@ -687,9 +745,13 @@ impl Instant {
     /// * `scale` - The time scale to use
     ///
     /// # Returns
-    /// The Modified Julian Date in the given time scale
+    /// The Modified Julian Date in the given time scale; NaN for
+    /// [`Instant::INVALID`]
     ///
     pub fn as_mjd_with_scale(&self, scale: TimeScale) -> f64 {
+        if !self.is_valid() {
+            return f64::NAN;
+        }
         match scale {
             TimeScale::UTC => {
                 us_to_days(self.tai_mjd_us().saturating_sub(microleapseconds(self.raw)))
@@ -1156,12 +1218,13 @@ impl Instant {
     /// ```
     ///
     pub fn now() -> Self {
-        let now = std::time::SystemTime::now();
-        let since_epoch = now.duration_since(std::time::UNIX_EPOCH).unwrap();
-        let raw = since_epoch.as_micros() as i64;
-        Self {
-            raw: add_leapseconds(raw),
-        }
+        // A system clock set before 1970 gives an error holding the
+        // (positive) time to the epoch; it used to panic on `unwrap`
+        let us = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+            Ok(d) => i64::try_from(d.as_micros()).unwrap_or(i64::MAX),
+            Err(e) => i64::try_from(e.duration().as_micros()).map_or(i64::MIN, |us| -us),
+        };
+        Self::from_unixtime_microseconds(us)
     }
 }
 
@@ -1174,12 +1237,13 @@ impl std::fmt::Display for Instant {
 
 impl std::fmt::Debug for Instant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (year, month, day, hour, minute, second) = self.as_datetime();
-        write!(
-            f,
-            "Instant {{ year: {}, month: {}, day: {}, hour: {}, minute: {}, second: {:06.3} }}",
-            year, month, day, hour, minute, second
-        )
+        // The full microsecond resolution, so that two instants that
+        // differ print differently (in a failed `assert_eq!`, say)
+        if self.is_valid() {
+            write!(f, "Instant({})", self.as_rfc3339())
+        } else {
+            f.write_str("Instant(INVALID)")
+        }
     }
 }
 
