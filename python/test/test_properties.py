@@ -231,20 +231,33 @@ class TestDatetime:
         "tzname", ["America/New_York", "Asia/Kolkata", "Australia/Lord_Howe", "UTC"]
     )
     @_settings(max(_MAX // 2, 10))
+    # The repeated local time at the end of DST, second occurrence: Lord
+    # Howe (a 30-minute shift, at the transition instant) and New York.
+    @example(lb=(2008, 4, 5, 15, 0, 0))
+    @example(lb=(2008, 11, 2, 6, 30, 0))
     @given(lb=non_leap_labels.filter(lambda lb: lb[0] >= 1902))
     def test_naive_datetime_is_local_time(self, tzname, lb):
         """A naive datetime is local time (Python's own convention): the
         naive local rendering of an aware datetime names the same instant,
         across DST transitions (``fold`` disambiguates), and
-        ``to_datetime(False)`` is naive local time that round-trips."""
+        ``to_datetime(False)`` is naive local time that round-trips.
+        The examples: the test itself once built the naive datetime without
+        ``fold`` and failed in the repeated hour."""
         with local_tz(tzname):
             aware = label_datetime(lb)
-            naive = aware.astimezone().replace(tzinfo=None)  # keeps fold
+            # astimezone() gives a fixed-offset datetime whose fold is
+            # always 0; in the repeated local time at the end of DST the
+            # second occurrence needs fold=1.
+            naive = aware.astimezone().replace(tzinfo=None)
+            if naive.astimezone(timezone.utc) != aware:
+                naive = naive.replace(fold=1)
+            assert naive.astimezone(timezone.utc) == aware
             t = sk.time.from_datetime(naive)
             assert t == sk.time.from_datetime(aware), (tzname, aware, naive)
             local = t.to_datetime(False)
             assert local.tzinfo is None
-            assert local == naive, (tzname, local, naive)
+            # == on naive datetimes ignores fold, so compare it too
+            assert (local, local.fold) == (naive, naive.fold), (tzname, local, naive)
             assert sk.time.from_datetime(local) == t
 
     @_settings()
