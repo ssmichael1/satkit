@@ -53,28 +53,17 @@ pub type Result<T> = std::result::Result<T, Error>;
 use crate::mathtypes::*;
 type CoeffTable = DMatrix<f64>;
 
-type DivisorTable = Matrix<MAX_COEFF_DIM, MAX_COEFF_DIM>;
-
-/// Largest table dimension the evaluator can ever index. Acceleration and
-/// partials are evaluated up to degree ≤ 70 (`MAX_GRAVITY_DEGREE`) and the
-/// Cunningham recursion uses up to `degree + 2` sub-diagonals (fitting within
-/// the 74-element ring buffers and 74×74 divisor tables). Storing coefficients
-/// beyond this is wasted memory for high-resolution models (EGM96 is degree
-/// 360, EGM2008 degree 2190); capping the stored table keeps both `coeffs` and
-/// the packed sub-diagonal coefficient tables `c_diag` / `s_diag` small and
-/// cache-resident.
+/// Legendre recursion workspace, including two extra degrees for partials.
 const MAX_COEFF_DIM: usize = MAX_GRAVITY_DEGREE as usize + 4;
 
 /// Highest spherical-harmonic degree (and order) the evaluator supports.
 ///
-/// The built-in coefficient tables are capped at `MAX_COEFF_DIM` rows and
-/// the accelerator dispatches on degree ≤ 70; requests above this are
+/// The evaluator stores coefficients through degree 70. Higher requests are
 /// rejected by [`PropSettings::set_gravity`](crate::orbitprop::PropSettings::set_gravity)
 /// and at [`propagate`](crate::orbitprop::propagate) entry rather than
 /// silently clamped. The compiled-in models are truncated to exactly this
 /// degree, so they give the same results as the full files. (EGM96 itself is
-/// defined to degree 360 and EGM2008 to 2190; supporting that would need
-/// heap-allocated Legendre tables — see the note on `MAX_COEFF_DIM`.)
+/// defined to degree 360 and EGM2008 to 2190.)
 pub const MAX_GRAVITY_DEGREE: u16 = 70;
 
 use std::sync::OnceLock;
@@ -467,6 +456,8 @@ pub fn accel_and_partials(
     model.get().accel_and_partials(pos_itrf, degree, order)
 }
 
+/// Spherical harmonic model loaded from ICGEM data. Use
+/// [`Gravity::coefficient`] to read individual unnormalized harmonics.
 #[derive(Debug, Clone)]
 pub struct Gravity {
     pub name: String,
@@ -476,9 +467,11 @@ pub struct Gravity {
     /// Permanent-tide convention of the coefficients, from the file's
     /// `tide_system` header or classified from C̄20 (see [`TideSystem`]).
     pub tide_system: TideSystem,
-    pub coeffs: CoeffTable,
-    pub divisor_table: DivisorTable,
-    pub divisor_table2: DivisorTable,
+    // Independent, unpacked input for the reference evaluator in unit tests.
+    #[cfg(test)]
+    coeffs: CoeffTable,
+    // Bounds come from the packed tables, never the public file metadata.
+    degree_limit: usize,
     /// C_{n,m} packed by sub-diagonal `k = n - m` (row `k` holds `m = 0..table_dim - k`).
     c_diag: Vec<f64>,
     /// S_{n,m} packed by sub-diagonal `k = n - m` (row `k` holds `m = 0..table_dim - k`; `m = 0` is 0).
@@ -514,23 +507,18 @@ const INV_K: [f64; MAX_COEFF_DIM] = {
     t
 };
 
-///
-/// Return acceleration due to Earth gravity at the input position. The
-/// acceleration does not include the centrifugal force, and is output
-/// in m/s^2 in the International Terrestrial Reference Frame (ITRF)
-///
-/// # Inputs Arguments
-///
-/// * `pos` - Position as ITRF coordinate (satkit.itrfcoord) or numpy
-///   3-vector representing ITRF position in meters
-///
-/// * `order` - Order of the gravity model, up to 70
-///
-/// # References
-///
-/// See Equation 3.33 of Montenbruck & Gill (referenced above) for
-/// calculation details.
 impl Gravity {
+    /// Unnormalized cosine and sine coefficients (C, S) for a degree and
+    /// order. The sine coefficient is zero at order zero. Missing terms
+    /// within the stored triangle are zero. Returns `None` outside it.
+    pub fn coefficient(&self, degree: usize, order: usize) -> Option<(f64, f64)> {
+        if degree > self.degree_limit || order > degree {
+            return None;
+        }
+        let i = self.diag_offsets[degree - order] + order;
+        Some((self.c_diag[i], self.s_diag[i]))
+    }
+
     /// Acceleration due to Earth gravity at ITRF position `pos` (meters),
     /// in m/s^2 in ITRF, without the centrifugal term.
     ///
@@ -545,17 +533,7 @@ impl Gravity {
     ///   Python bindings (`satkit.gravity`) raise `ValueError` for
     ///   `order > degree` instead
     pub fn accel(&self, pos: &Vector3, degree: usize, order: usize) -> Vector3 {
-        // Clamp to the stored coefficient table and MAX_GRAVITY_DEGREE: a
-        // custom low-degree model combined with a larger requested degree would
-        // index past the table. The lower bound of 1 keeps degree 0 out of
-        // invalid ranges; degree 1 is the point-mass field (the n=1 terms
-        // vanish for a center-of-mass-origin model).
-        let max_deg = self
-            .coeffs
-            .nrows()
-            .saturating_sub(1)
-            .min(MAX_GRAVITY_DEGREE as usize);
-        let degree = degree.clamp(1, max_deg);
+        let degree = degree.clamp(1, self.degree_limit);
         let max_order = order.min(degree);
 
         #[cfg(target_arch = "x86_64")]
@@ -590,13 +568,7 @@ impl Gravity {
         degree: usize,
         order: usize,
     ) -> (Vector3, Matrix3) {
-        // See the identical clamp in `accel` for rationale.
-        let max_deg = self
-            .coeffs
-            .nrows()
-            .saturating_sub(1)
-            .min(MAX_GRAVITY_DEGREE as usize);
-        let degree = degree.clamp(1, max_deg);
+        let degree = degree.clamp(1, self.degree_limit);
         let max_order = order.min(degree);
 
         #[cfg(target_arch = "x86_64")]
@@ -2451,11 +2423,9 @@ impl Gravity {
             }
         }
 
-        // Create matrix with lookup values. Cap the stored table at the
-        // largest degree the evaluator can use (see `MAX_COEFF_DIM`); higher
-        // coefficients in the file are unused and would only hurt cache
-        // locality.
-        let table_dim = (max_degree + 1).min(MAX_COEFF_DIM);
+        // Clamp before adding one so even a very large header cannot wrap.
+        let degree_limit = max_degree.min(MAX_GRAVITY_DEGREE as usize);
+        let table_dim = degree_limit + 1;
         let mut cs: CoeffTable = CoeffTable::zeros(table_dim, table_dim);
 
         for line in lines {
@@ -2547,20 +2517,6 @@ impl Gravity {
             }
         }
 
-        let mut d1 = DivisorTable::zeros();
-        let mut d2 = DivisorTable::zeros();
-        for m in 0..(MAX_COEFF_DIM - 1) {
-            if m > 0 {
-                d1[(m, m)] = (2 * m - 1) as f64
-            }
-            let n = m + 1;
-            d1[(n, m)] = (2 * n - 1) as f64 / (n - m) as f64;
-            for n in (m + 2)..(MAX_COEFF_DIM - 1) {
-                d1[(n, m)] = (2 * n - 1) as f64 / (n - m) as f64;
-                d2[(n, m)] = (n + m - 1) as f64 / (n - m) as f64;
-            }
-        }
-
         let mut diag_offsets = [0usize; MAX_COEFF_DIM];
         let mut total_diag = 0usize;
         for (k, slot) in diag_offsets.iter_mut().enumerate().take(table_dim) {
@@ -2598,9 +2554,9 @@ impl Gravity {
             radius,
             max_degree,
             tide_system,
+            degree_limit,
+            #[cfg(test)]
             coeffs: cs,
-            divisor_table: d1,
-            divisor_table2: d2,
             c_diag,
             s_diag,
             diag_offsets,
@@ -3250,9 +3206,8 @@ gfc 2 2 2.439383e-6 -1.400273e-6
     }
 
     /// Textbook column-major Cunningham reference implementation (Montenbruck & Gill
-    /// Eqs. 3.28–3.33 and 7.65–7.69) reading directly from `g.coeffs`, `g.divisor_table`,
-    /// and `g.divisor_table2` with zero shared code with the sub-diagonal ring buffer,
-    /// packed `c_diag`/`s_diag`/`c_low`/`s_low` tables, or AVX2 kernels.
+    /// Eqs. 3.28–3.33 and 7.65–7.69), using the unpacked coefficients
+    /// and computing recurrence factors independently of the optimized paths.
     fn cunningham_reference(
         g: &Gravity,
         pos: &Vector3,
@@ -3283,7 +3238,7 @@ gfc 2 2 2.439383e-6 -1.400273e-6
         w[idx(0, 0)] = 0.0;
         for m in 0..dim {
             if m > 0 {
-                let d = g.divisor_table[(m, m)];
+                let d = (2 * m - 1) as f64;
                 let vm1 = v[idx(m - 1, m - 1)];
                 let wm1 = w[idx(m - 1, m - 1)];
                 v[idx(m, m)] = d * (xfac * vm1 - yfac * wm1);
@@ -3292,12 +3247,12 @@ gfc 2 2 2.439383e-6 -1.400273e-6
             if m + 1 >= dim {
                 continue;
             }
-            let d = g.divisor_table[(m + 1, m)] * zfac;
+            let d = (2 * m + 1) as f64 * zfac;
             v[idx(m + 1, m)] = d * v[idx(m, m)];
             w[idx(m + 1, m)] = d * w[idx(m, m)];
             for n in (m + 2)..dim {
-                let d1 = g.divisor_table[(n, m)] * zfac;
-                let d2 = g.divisor_table2[(n, m)] * rfac;
+                let d1 = (2 * n - 1) as f64 / (n - m) as f64 * zfac;
+                let d2 = (n + m - 1) as f64 / (n - m) as f64 * rfac;
                 v[idx(n, m)] = d1 * v[idx(n - 1, m)] - d2 * v[idx(n - 2, m)];
                 w[idx(n, m)] = d1 * w[idx(n - 1, m)] - d2 * w[idx(n - 2, m)];
             }
