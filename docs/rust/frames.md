@@ -1,6 +1,6 @@
 # Coordinate Frames
 
-Rotations between frames are unit quaternions (`satkit::Quaternion`); applying one to a `Vector3` with `*` rotates the vector into the target frame. The [Coordinate Frames](../tutorials/coordinate-frames.ipynb) and [Geodetic Coordinates](../tutorials/geodetic-coordinates.ipynb) tutorials explain the frames and the IERS 2010 reduction; this page shows the Rust API.
+Rotations between frames are unit quaternions (`satkit::Quaternion`); applying one to a `Vector3` with `*` rotates the vector into the target frame. The [Coordinate Frames](../tutorials/coordinate-frames.py) and [Geodetic Coordinates](../tutorials/geodetic-coordinates.py) tutorials explain the frames and the IERS 2010 reduction; this page shows the Rust API.
 
 ## Rotations: `frametransform`
 
@@ -44,6 +44,6 @@ velocity in RTN = [0.0, 7071.1, -0.0] m/s
 
 ## See also
 
-- [Coordinate Frames](../tutorials/coordinate-frames.ipynb), [Quaternions](../tutorials/quaternion-rotations.ipynb) and [Geodetic Coordinates](../tutorials/geodetic-coordinates.ipynb).
+- [Coordinate Frames](../tutorials/coordinate-frames.py), [Quaternions](../tutorials/quaternion-rotations.py) and [Geodetic Coordinates](../tutorials/geodetic-coordinates.py).
 - [Maneuver Coordinate Frames](../guide/maneuver_frames.md): the RTN, NTW and LVLH axis conventions, used for maneuvers and covariance in [Maneuvers and Covariance](satstate.md).
 - [Data Coverage](../getting-started/datacoverage.md#eop-coverage): what the EOP table covers.

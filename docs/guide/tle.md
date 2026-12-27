@@ -144,8 +144,8 @@ A CelesTrak GP query with no `FORMAT` answers in CSV, which `omm_from_url()` rea
 
 ## Worked examples
 
-- [Two-Line Element Set](../tutorials/two-line-element-set.ipynb): SGP4 from TLE lines, rotation to the Earth-fixed frame, and a ground track.
-- [Orbital Mean-Element Message](../tutorials/orbital-mean-element-message.ipynb): SGP4 from an OMM dictionary; reading JSON, XML and CSV files; converting between an OMM and a TLE.
-- [TLE Fitting](../tutorials/tle-fitting.ipynb): fitting a TLE to state vectors.
-- [SGP4 vs Numerical Propagation](../tutorials/sgp4-vs-numerical-propagation.ipynb): how the two diverge.
+- [Two-Line Element Set](../tutorials/two-line-element-set.py): SGP4 from TLE lines, rotation to the Earth-fixed frame, and a ground track.
+- [Orbital Mean-Element Message](../tutorials/orbital-mean-element-message.py): SGP4 from an OMM dictionary; reading JSON, XML and CSV files; converting between an OMM and a TLE.
+- [TLE Fitting](../tutorials/tle-fitting.py): fitting a TLE to state vectors.
+- [SGP4 vs Numerical Propagation](../tutorials/sgp4-vs-numerical-propagation.py): how the two diverge.
 - Rust: [SGP4, TLEs and OMMs](../rust/sgp4.md).

@@ -24,7 +24,7 @@ print((later - t).seconds)        # 5400.0
 print(t.to_mjd(sk.timescale.TT))  # Modified Julian Date on the TT scale
 ```
 
-Every function that takes a time also accepts a `datetime.datetime` or a `numpy.datetime64`. More in the [Time Systems](../tutorials/time-systems.ipynb) tutorial.
+Every function that takes a time also accepts a `datetime.datetime` or a `numpy.datetime64`. More in the [Time Systems](../tutorials/time-systems.py) tutorial.
 
 ## 2. A place on the Earth, in two frames
 
@@ -38,7 +38,7 @@ q = sk.frametransform.qitrf2gcrf(t)  # rotation from ITRF to the inertial GCRF a
 station_gcrf = q * station.vector
 ```
 
-More in the [Coordinate Frames](../tutorials/coordinate-frames.ipynb) and [Geodetic Coordinates](../tutorials/geodetic-coordinates.ipynb) tutorials.
+More in the [Coordinate Frames](../tutorials/coordinate-frames.py) and [Geodetic Coordinates](../tutorials/geodetic-coordinates.py) tutorials.
 
 ## 3. SGP4 and a ground track
 
@@ -65,7 +65,7 @@ print(track[0])
 # ITRFCoord(lat:  50.6802 deg, lon: 176.9218 deg, hae: 421.35 km)
 ```
 
-`track[i].latitude_deg`, `.longitude_deg` and `.altitude` are ready to plot. More in the [Two-Line Element Set](../tutorials/two-line-element-set.ipynb) tutorial, and [TLEs, SGP4 & OMMs](../guide/tle.md) for the background.
+`track[i].latitude_deg`, `.longitude_deg` and `.altitude` are ready to plot. More in the [Two-Line Element Set](../tutorials/two-line-element-set.py) tutorial, and [TLEs, SGP4 & OMMs](../guide/tle.md) for the background.
 
 ## 4. Numerical propagation
 

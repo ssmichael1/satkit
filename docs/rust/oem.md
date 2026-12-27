@@ -59,6 +59,6 @@ At a 60 s spacing the degree-7 interpolants reproduce the propagated orbit to ab
 
 ## See also
 
-- [Orbit Ephemeris Message](../tutorials/orbit-ephemeris-message.ipynb) tutorial and the [OEM API page](../api/oem.md).
+- [Orbit Ephemeris Message](../tutorials/orbit-ephemeris-message.py) tutorial and the [OEM API page](../api/oem.md).
 - [Numerical Propagation](propagation.md) for the propagation being written, and [SGP4, TLEs and OMMs](sgp4.md) for mean-element messages.
 - [`oem`](https://docs.rs/satkit/latest/satkit/oem/) on docs.rs.

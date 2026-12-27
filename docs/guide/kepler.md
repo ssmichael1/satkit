@@ -3,7 +3,7 @@
 This page describes the classical (Keplerian) orbital element set used by
 [`satkit.kepler`](../api/kepler.md) (Rust: `satkit::kepler::Kepler`), the
 conventions it follows, and what it does *not* do. For a worked notebook see
-the [Keplerian Elements tutorial](../tutorials/keplerian-elements.ipynb).
+the [Keplerian Elements tutorial](../tutorials/keplerian-elements.py).
 
 ## The Element Set
 
@@ -156,7 +156,7 @@ combinations directly in every case.
 
 ## Worked examples
 
-- [Keplerian Elements](../tutorials/keplerian-elements.ipynb): creating elements, converting to and from position and velocity, two-body propagation, and a comparison with the numerical propagator.
+- [Keplerian Elements](../tutorials/keplerian-elements.py): creating elements, converting to and from position and velocity, two-body propagation, and a comparison with the numerical propagator.
 - Rust: [Kepler and Lambert](../rust/kepler-lambert.md), a complete program.
 
 ## References

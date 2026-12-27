@@ -42,6 +42,6 @@ The drag figures depend on the space-weather record for June 2024. Build with `-
 ## See also
 
 - [Force Model](../guide/forces.md), [ODE Integrators](../guide/integrators.md), [State Vectors, STM & Covariance](../guide/satstate.md) and [Maneuver Coordinate Frames](../guide/maneuver_frames.md).
-- [GPS Example](../tutorials/gps-example.ipynb), [Orbit Maneuvers](../tutorials/orbit-maneuvers.ipynb) and [Covariance Propagation](../tutorials/covariance-propagation.ipynb).
+- [GPS Example](../tutorials/gps-example.py), [Orbit Maneuvers](../tutorials/orbit-maneuvers.py) and [Covariance Propagation](../tutorials/covariance-propagation.py).
 - [Maneuvers and Covariance](satstate.md), [User-Defined Forces](user-forces.md) and [Orbit Ephemeris Messages](oem.md).
 - [`orbitprop`](https://docs.rs/satkit/latest/satkit/orbitprop/) on docs.rs.

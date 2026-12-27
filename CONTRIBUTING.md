@@ -120,7 +120,9 @@ Thank you for your interest in contributing to Satkit! This document provides gu
   namespace), and the fenced or `>>>` code of every docstring, in the `.pyi`
   stubs and in the `///` comments of `python/src/*.rs` (each docstring runs
   on its own, with `satkit`, `sk` and `np` already imported; `>>>` output
-  lines are not compared). Notebooks are executed by the docs build instead.
+  lines are not compared). The tutorials under `docs/tutorials/` are executed
+  by the docs build instead; they are Jupytext percent-format scripts
+  (`.py` with `# %%` cells), so there are no outputs to commit.
   Examples run with `SATKIT_OFFLINE=1`, in a scratch directory. Mark a block
   that cannot run there explicitly, on the line before its fence:
   - `<!-- skip-test: reason -->` — not run (it needs the network, a

@@ -96,6 +96,14 @@ jobs:
           path: docs/tutorials/ESA0OPSFIN_*.SP3
           key: gps-example-sp3-v1
 
+      # Likewise the ECOM tutorial: a month of IGS final orbits (about 30
+      # daily files) from the BKG server, kept in docs/tutorials/sp3-cache.
+      - name: Cache the ECOM tutorial orbit files
+        uses: actions/cache@v6
+        with:
+          path: docs/tutorials/sp3-cache
+          key: ecom-tutorial-sp3-v1
+
       # mkdocs.yml sets allow_errors: false, so a raising notebook fails the
       # build, and --strict fails it on any warning (a broken link, a stub
       # docstring griffe cannot parse).

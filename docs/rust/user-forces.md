@@ -43,6 +43,6 @@ The trait follows the analytic spiral to within 80 m over a raise of more than 7
 
 ## See also
 
-- [Force Model](../guide/forces.md), section [User-Defined Forces](../guide/forces.md#user-defined-forces), and the [User-Defined Forces](../tutorials/user-defined-forces.ipynb) tutorial, which works through the same thruster in Python.
+- [Force Model](../guide/forces.md), section [User-Defined Forces](../guide/forces.md#user-defined-forces), and the [User-Defined Forces](../tutorials/user-defined-forces.py) tutorial, which works through the same thruster in Python.
 - [Numerical Propagation](propagation.md) and [Maneuvers and Covariance](satstate.md).
 - [`SatProperties`](https://docs.rs/satkit/latest/satkit/orbitprop/trait.SatProperties.html) on docs.rs.
