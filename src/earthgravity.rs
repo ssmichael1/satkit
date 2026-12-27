@@ -56,14 +56,13 @@ type CoeffTable = DMatrix<f64>;
 type DivisorTable = Matrix<MAX_COEFF_DIM, MAX_COEFF_DIM>;
 
 /// Largest table dimension the evaluator can ever index. Acceleration and
-/// partials are dispatched at degree ≤ 70 (see `dispatch_degree!`) and the
-/// Cunningham recursion uses NP4 = degree + 4 ≤ 74, matching the 74×74
-/// divisor tables. Storing coefficients beyond this is not just wasted
-/// memory — for high-resolution models (EGM96 is degree 360, EGM2008 degree
-/// 2190) it inflates the column-major stride of `coeffs`, scattering the
-/// S-coefficient reads `coeffs[(m-1, n)]` across multi-KB strides and
-/// thrashing the cache in the hot loops. Capping the stored table keeps the
-/// working set small (a 74×74 table is 44 KB).
+/// partials are evaluated up to degree ≤ 70 (`MAX_GRAVITY_DEGREE`) and the
+/// Cunningham recursion uses up to `degree + 2` sub-diagonals (fitting within
+/// the 74-element ring buffers and 74×74 divisor tables). Storing coefficients
+/// beyond this is wasted memory for high-resolution models (EGM96 is degree
+/// 360, EGM2008 degree 2190); capping the stored table keeps both `coeffs` and
+/// the packed sub-diagonal coefficient tables `c_diag` / `s_diag` small and
+/// cache-resident.
 const MAX_COEFF_DIM: usize = MAX_GRAVITY_DEGREE as usize + 4;
 
 /// Highest spherical-harmonic degree (and order) the evaluator supports.
@@ -480,22 +479,40 @@ pub struct Gravity {
     pub coeffs: CoeffTable,
     pub divisor_table: DivisorTable,
     pub divisor_table2: DivisorTable,
+    /// C_{n,m} packed by sub-diagonal `k = n - m` (row `k` holds `m = 0..table_dim - k`).
+    c_diag: Vec<f64>,
+    /// S_{n,m} packed by sub-diagonal `k = n - m` (row `k` holds `m = 0..table_dim - k`; `m = 0` is 0).
+    s_diag: Vec<f64>,
+    /// Starting index of sub-diagonal `k` in `c_diag` and `s_diag`.
+    diag_offsets: [usize; MAX_COEFF_DIM],
+    /// Inline C_{n,m} for small degrees (`k + m <= SMALL_MAX_DEG`), indexed as `[k][m]`.
+    c_low: [[f64; SMALL_DIM]; SMALL_DIM],
+    /// Inline S_{n,m} for small degrees (`k + m <= SMALL_MAX_DEG`), indexed as `[k][m]`.
+    s_low: [[f64; SMALL_DIM]; SMALL_DIM],
 }
 
-type Legendre<const N: usize> = Matrix<N, N>;
+/// Largest degree handled by the small fixed-size specialization (`c_low`/`s_low`).
+const SMALL_MAX_DEG: usize = 6;
+const SMALL_DIM: usize = SMALL_MAX_DEG + 1;
 
-/// Dispatch a runtime `degree` value to a const-generic method call.
-/// NP4 is always degree + 4; the const expression `{ $d + 4 }` preserves
-/// stack allocation for the Legendre matrices.
-macro_rules! dispatch_degree {
-    ($self:expr, $method:ident ($arg1:expr, $arg2:expr), $degree:expr,
-     $($d:literal),+ $(,)?) => {
-        match $degree {
-            $($d => $self.$method::<$d, { $d + 4 }>($arg1, $arg2),)+
-            _ => $self.$method::<{ MAX_GRAVITY_DEGREE as usize }, MAX_COEFF_DIM>($arg1, $arg2),
-        }
-    };
-}
+/// Padded row length for 32-byte-aligned AVX2 Legendre ring buffers (`76 * 8 = 608`, divisible by 32).
+#[cfg(target_arch = "x86_64")]
+const AVX2_RING_LEN: usize = (MAX_COEFF_DIM + 3) & !3;
+
+#[cfg(target_arch = "x86_64")]
+#[repr(align(32))]
+struct AlignedRows<const ROWS: usize>([[f64; AVX2_RING_LEN]; ROWS]);
+
+/// Precomputed `1.0 / k` for `k = 0..MAX_COEFF_DIM` (`INV_K[0] = 0.0`).
+const INV_K: [f64; MAX_COEFF_DIM] = {
+    let mut t = [0.0; MAX_COEFF_DIM];
+    let mut k = 1;
+    while k < MAX_COEFF_DIM {
+        t[k] = 1.0 / (k as f64);
+        k += 1;
+    }
+    t
+};
 
 ///
 /// Return acceleration due to Earth gravity at the input position. The
@@ -528,88 +545,37 @@ impl Gravity {
     ///   Python bindings (`satkit.gravity`) raise `ValueError` for
     ///   `order > degree` instead
     pub fn accel(&self, pos: &Vector3, degree: usize, order: usize) -> Vector3 {
-        // Clamp to the stored coefficient table: a custom low-degree model
-        // combined with a larger requested degree would index past the table.
-        // (A no-op for the built-in models, whose tables hold MAX_COEFF_DIM.)
-        // The lower bound of 1 keeps degree 0 out of the `_ => 70` dispatch
-        // arm; degree 1 is the point-mass field (the n=1 terms vanish for a
-        // center-of-mass-origin model).
-        let degree = degree.clamp(1, self.coeffs.nrows().saturating_sub(1));
+        // Clamp to the stored coefficient table and MAX_GRAVITY_DEGREE: a
+        // custom low-degree model combined with a larger requested degree would
+        // index past the table. The lower bound of 1 keeps degree 0 out of
+        // invalid ranges; degree 1 is the point-mass field (the n=1 terms
+        // vanish for a center-of-mass-origin model).
+        let max_deg = self
+            .coeffs
+            .nrows()
+            .saturating_sub(1)
+            .min(MAX_GRAVITY_DEGREE as usize);
+        let degree = degree.clamp(1, max_deg);
         let max_order = order.min(degree);
-        dispatch_degree!(
-            self,
-            accel_t(pos, max_order),
-            degree,
-            1,
-            2,
-            3,
-            4,
-            5,
-            6,
-            7,
-            8,
-            9,
-            10,
-            11,
-            12,
-            13,
-            14,
-            15,
-            16,
-            17,
-            18,
-            19,
-            20,
-            21,
-            22,
-            23,
-            24,
-            25,
-            26,
-            27,
-            28,
-            29,
-            30,
-            31,
-            32,
-            33,
-            34,
-            35,
-            36,
-            37,
-            38,
-            39,
-            40,
-            41,
-            42,
-            43,
-            44,
-            45,
-            46,
-            47,
-            48,
-            49,
-            50,
-            51,
-            52,
-            53,
-            54,
-            55,
-            56,
-            57,
-            58,
-            59,
-            60,
-            61,
-            62,
-            63,
-            64,
-            65,
-            66,
-            67,
-            68,
-            69,
-        )
+
+        #[cfg(target_arch = "x86_64")]
+        {
+            if std::arch::is_x86_feature_detected!("avx2")
+                && std::arch::is_x86_feature_detected!("fma")
+            {
+                if degree > SMALL_MAX_DEG && max_order >= 6 {
+                    // SAFETY: both `avx2` and `fma` were detected on this CPU.
+                    return unsafe { self.accel_avx2_fma(pos, degree, max_order) };
+                }
+                // SAFETY: both `avx2` and `fma` were detected on this CPU.
+                return unsafe { self.accel_scalar_avx2_fma(pos, degree, max_order) };
+            }
+            if std::arch::is_x86_feature_detected!("fma") {
+                // SAFETY: the `fma` feature was detected on this CPU.
+                return unsafe { self.accel_fma(pos, degree, max_order) };
+            }
+        }
+        self.accel_scalar_dispatch(pos, degree, max_order)
     }
 
     /// Acceleration (as [`Gravity::accel`]) and its partial derivatives with
@@ -625,312 +591,42 @@ impl Gravity {
         order: usize,
     ) -> (Vector3, Matrix3) {
         // See the identical clamp in `accel` for rationale.
-        let degree = degree.clamp(1, self.coeffs.nrows().saturating_sub(1));
+        let max_deg = self
+            .coeffs
+            .nrows()
+            .saturating_sub(1)
+            .min(MAX_GRAVITY_DEGREE as usize);
+        let degree = degree.clamp(1, max_deg);
         let max_order = order.min(degree);
-        dispatch_degree!(
-            self,
-            accel_and_partials_t(pos, max_order),
-            degree,
-            1,
-            2,
-            3,
-            4,
-            5,
-            6,
-            7,
-            8,
-            9,
-            10,
-            11,
-            12,
-            13,
-            14,
-            15,
-            16,
-            17,
-            18,
-            19,
-            20,
-            21,
-            22,
-            23,
-            24,
-            25,
-            26,
-            27,
-            28,
-            29,
-            30,
-            31,
-            32,
-            33,
-            34,
-            35,
-            36,
-            37,
-            38,
-            39,
-            40,
-            41,
-            42,
-            43,
-            44,
-            45,
-            46,
-            47,
-            48,
-            49,
-            50,
-            51,
-            52,
-            53,
-            54,
-            55,
-            56,
-            57,
-            58,
-            59,
-            60,
-            61,
-            62,
-            63,
-            64,
-            65,
-            66,
-            67,
-            68,
-            69,
-        )
-    }
 
-    // On baseline x86-64, `f64::mul_add` is a call into the `fma` runtime
-    // function per term, so the kernels are also compiled with the `fma`
-    // feature and dispatched at runtime.
-
-    fn accel_and_partials_t<const N: usize, const NP4: usize>(
-        &self,
-        pos: &Vector3,
-        max_order: usize,
-    ) -> (Vector3, Matrix3) {
         #[cfg(target_arch = "x86_64")]
         {
-            if std::arch::is_x86_feature_detected!("fma") {
-                // SAFETY: the `fma` feature was detected on this CPU.
-                return unsafe { self.accel_and_partials_t_fma::<N, NP4>(pos, max_order) };
-            }
-        }
-        self.accel_and_partials_t_inner::<N, NP4>(pos, max_order)
-    }
-
-    #[cfg(target_arch = "x86_64")]
-    #[target_feature(enable = "fma")]
-    unsafe fn accel_and_partials_t_fma<const N: usize, const NP4: usize>(
-        &self,
-        pos: &Vector3,
-        max_order: usize,
-    ) -> (Vector3, Matrix3) {
-        self.accel_and_partials_t_inner::<N, NP4>(pos, max_order)
-    }
-
-    #[inline(always)]
-    fn accel_and_partials_t_inner<const N: usize, const NP4: usize>(
-        &self,
-        pos: &Vector3,
-        max_order: usize,
-    ) -> (Vector3, Matrix3) {
-        let (v, w) = self.compute_legendre::<NP4>(pos);
-        let accel = self.accel_from_legendre_t::<N, NP4>(&v, &w, max_order);
-        let partials = self.partials_from_legendre_t::<N, NP4>(&v, &w, max_order);
-        (accel, partials)
-    }
-
-    fn accel_t<const N: usize, const NP4: usize>(
-        &self,
-        pos: &Vector3,
-        max_order: usize,
-    ) -> Vector3 {
-        #[cfg(target_arch = "x86_64")]
-        {
-            if std::arch::is_x86_feature_detected!("fma") {
-                // SAFETY: the `fma` feature was detected on this CPU.
-                return unsafe { self.accel_t_fma::<N, NP4>(pos, max_order) };
-            }
-        }
-        self.accel_t_inner::<N, NP4>(pos, max_order)
-    }
-
-    #[cfg(target_arch = "x86_64")]
-    #[target_feature(enable = "fma")]
-    unsafe fn accel_t_fma<const N: usize, const NP4: usize>(
-        &self,
-        pos: &Vector3,
-        max_order: usize,
-    ) -> Vector3 {
-        self.accel_t_inner::<N, NP4>(pos, max_order)
-    }
-
-    #[inline(always)]
-    fn accel_t_inner<const N: usize, const NP4: usize>(
-        &self,
-        pos: &Vector3,
-        max_order: usize,
-    ) -> Vector3 {
-        let (v, w) = self.compute_legendre::<NP4>(pos);
-        self.accel_from_legendre_t::<N, NP4>(&v, &w, max_order)
-    }
-
-    // Equations 7.65 to 7.69 in Montenbruck & Gill
-    #[inline(always)]
-    fn partials_from_legendre_t<const N: usize, const NP4: usize>(
-        &self,
-        v: &Legendre<NP4>,
-        w: &Legendre<NP4>,
-        max_order: usize,
-    ) -> Matrix3 {
-        let mut daxdx = 0.0;
-        let mut daxdy = 0.0;
-        let mut daxdz = 0.0;
-        let mut daydz = 0.0;
-        let mut dazdz = 0.0;
-
-        for n in 0..(N + 1) {
-            let np2 = n + 2;
-            // m = 0
-            let cnm = self.coeffs[(n, 0)];
-            let fnp1 = (n + 1) as f64;
-            let fnp21 = ((n + 2) * (n + 1)) as f64;
-            let vnp2m = v[(np2, 0)];
-            daxdx += 0.5 * cnm * fnp21.mul_add(-vnp2m, v[(np2, 2)]);
-            daxdy += 0.5 * cnm * w[(np2, 2)];
-            daxdz += fnp1 * cnm * v[(np2, 1)];
-            daydz += fnp1 * cnm * w[(np2, 1)];
-            dazdz += fnp21 * cnm * vnp2m;
-        }
-        let max_m = (N + 1).min(max_order + 1);
-        for m in 1..max_m {
-            let mm1 = m - 1;
-            let mp1 = m + 1;
-            let mp2 = m + 2;
-
-            for n in m..(N + 1) {
-                let np2 = n + 2;
-                let cnm = self.coeffs[(n, m)];
-                let snm = self.coeffs[(mm1, n)];
-                let fnmmp1 = (n - m + 1) as f64;
-                let fnmmp21 = (fnmmp1 + 1.) * fnmmp1;
-                let fnmmp31 = (fnmmp1 + 2.) * fnmmp21;
-                let vnp2mm1 = v[(np2, mm1)];
-                let wnp2mm1 = w[(np2, mm1)];
-                let vnp2m = v[(np2, m)];
-                let wnp2m = w[(np2, m)];
-                let wnp2mp1 = w[(np2, mp1)];
-                let vnp2mp1 = v[(np2, mp1)];
-                let vnp2mp2 = v[(np2, mp2)];
-                let wnp2mp2 = w[(np2, mp2)];
-
-                if m == 1 {
-                    daxdx += 0.25
-                        * fnmmp21.mul_add(
-                            -(3.0 * cnm).mul_add(vnp2m, snm * wnp2m),
-                            cnm.mul_add(vnp2mp2, snm * wnp2mp2),
-                        );
-                    daxdy += 0.25
-                        * fnmmp21.mul_add(
-                            -cnm.mul_add(wnp2m, snm * vnp2m),
-                            cnm.mul_add(wnp2mp2, -(snm * vnp2mp2)),
-                        );
-                } else {
-                    let mm2 = m - 2;
-                    let fnmmp41 = (fnmmp1 + 3.0) * fnmmp31;
-                    let vnp2mm2 = v[(np2, mm2)];
-                    let wnp2mm2 = w[(np2, mm2)];
-                    daxdx += 0.25
-                        * fnmmp41.mul_add(
-                            cnm.mul_add(vnp2mm2, snm * wnp2mm2),
-                            (2.0 * fnmmp21).mul_add(
-                                -cnm.mul_add(vnp2m, snm * wnp2m),
-                                cnm.mul_add(vnp2mp2, snm * wnp2mp2),
-                            ),
-                        );
-                    daxdy += 0.25
-                        * fnmmp41.mul_add(
-                            -cnm.mul_add(wnp2mm2, -(snm * vnp2mm2)),
-                            cnm.mul_add(wnp2mp2, -(snm * vnp2mp2)),
-                        );
+            if std::arch::is_x86_feature_detected!("avx2")
+                && std::arch::is_x86_feature_detected!("fma")
+            {
+                if degree > SMALL_MAX_DEG && max_order >= 6 {
+                    // SAFETY: both `avx2` and `fma` were detected on this CPU.
+                    return unsafe { self.accel_and_partials_avx2_fma(pos, degree, max_order) };
                 }
-                daxdz += 0.5
-                    * fnmmp1.mul_add(
-                        cnm.mul_add(vnp2mp1, snm * wnp2mp1),
-                        -(fnmmp31 * cnm.mul_add(vnp2mm1, snm * wnp2mm1)),
-                    );
-                daydz += 0.5
-                    * fnmmp1.mul_add(
-                        cnm.mul_add(wnp2mp1, -(snm * vnp2mp1)),
-                        fnmmp31 * cnm.mul_add(wnp2mm1, -(snm * vnp2mm1)),
-                    );
-                dazdz += fnmmp21 * cnm.mul_add(vnp2m, snm * wnp2m);
+                // SAFETY: both `avx2` and `fma` were detected on this CPU.
+                return unsafe { self.accel_and_partials_scalar_avx2_fma(pos, degree, max_order) };
+            }
+            if std::arch::is_x86_feature_detected!("fma") {
+                // SAFETY: the `fma` feature was detected on this CPU.
+                return unsafe { self.accel_and_partials_fma(pos, degree, max_order) };
             }
         }
-
-        // From fact that laplacian is zero
-        let daydy = -daxdx - dazdz;
-        Matrix3::new([
-            [daxdx, daxdy, daxdz],
-            [daxdy, daydy, daydz],
-            [daxdz, daydz, dazdz],
-        ]) * self.gravity_constant
-            / self.radius.powi(3)
+        self.accel_and_partials_scalar_dispatch(pos, degree, max_order)
     }
 
-    /// See Equation 3.33 in Montenbruck & Gill
+    /// Direct small-degree acceleration (`DEG <= SMALL_MAX_DEG`) using inline `c_low`/`s_low`
+    /// and a tiny compile-time-sized sub-diagonal table (no ring rotation, no heap indirection).
     #[inline(always)]
-    fn accel_from_legendre_t<const N: usize, const NP4: usize>(
+    fn accel_small_core<const DEG: usize, const ROWS: usize>(
         &self,
-        v: &Legendre<NP4>,
-        w: &Legendre<NP4>,
+        pos: &Vector3,
         max_order: usize,
     ) -> Vector3 {
-        let mut ax = 0.0;
-        let mut ay = 0.0;
-        let mut az = 0.0;
-
-        // m = 0 terms
-        for n in 0..(N + 1) {
-            let cnm = self.coeffs[(n, 0)];
-            ax -= cnm * v[(n + 1, 1)];
-            ay -= cnm * w[(n + 1, 1)];
-            az -= (n + 1) as f64 * cnm * v[(n + 1, 0)];
-        }
-
-        // m > 0 terms
-        let max_m = (N + 1).min(max_order + 1);
-        for m in 1..max_m {
-            for n in m..(N + 1) {
-                let cnm = self.coeffs[(n, m)];
-                let snm = self.coeffs[(m - 1, n)];
-                let fnmmp21 = (n - m + 2) as f64 * (n - m + 1) as f64;
-
-                ax += 0.5
-                    * fnmmp21.mul_add(
-                        cnm.mul_add(v[(n + 1, m - 1)], snm * w[(n + 1, m - 1)]),
-                        (-cnm).mul_add(v[(n + 1, m + 1)], -(snm * w[(n + 1, m + 1)])),
-                    );
-
-                ay += 0.5
-                    * fnmmp21.mul_add(
-                        (-cnm).mul_add(w[(n + 1, m - 1)], snm * v[(n + 1, m - 1)]),
-                        (-cnm).mul_add(w[(n + 1, m + 1)], snm * v[(n + 1, m + 1)]),
-                    );
-
-                az -= (n - m + 1) as f64 * cnm.mul_add(v[(n + 1, m)], snm * w[(n + 1, m)]);
-            }
-        }
-
-        numeris::vector![ax, ay, az] * self.gravity_constant / self.radius / self.radius
-    }
-
-    #[inline(always)]
-    fn compute_legendre<const NP4: usize>(&self, pos: &Vector3) -> (Legendre<NP4>, Legendre<NP4>) {
         let rsq = pos.norm_squared();
         let scale = self.radius / rsq;
         let xfac = pos[0] * scale;
@@ -938,52 +634,1714 @@ impl Gravity {
         let zfac = pos[2] * scale;
         let rfac = self.radius * scale;
 
-        let mut v = Legendre::<NP4>::zeros();
-        let mut w = Legendre::<NP4>::zeros();
+        let max_r = DEG + 1;
+        let m_lim = |r: usize| (max_order + 1).min(max_r - r);
 
-        let mut vmm1mm1 = self.radius / rsq.sqrt();
-        let mut wmm1mm1 = 0.0;
-        v[(0, 0)] = vmm1mm1;
-        w[(0, 0)] = wmm1mm1;
+        let mut v = [[0.0f64; ROWS]; ROWS];
+        let mut w = [[0.0f64; ROWS]; ROWS];
 
-        for m in 0..NP4 {
-            if m > 0 {
-                let d = self.divisor_table[(m, m)];
-                v[(m, m)] = d * xfac.mul_add(vmm1mm1, -(yfac * wmm1mm1));
-                w[(m, m)] = d * xfac.mul_add(wmm1mm1, yfac * vmm1mm1);
+        // Row 0 (diagonal k = 0)
+        {
+            let mut vmm = self.radius / rsq.sqrt();
+            let mut wmm = 0.0;
+            v[0][0] = vmm;
+            w[0][0] = wmm;
+            let lim0 = m_lim(0);
+            for m in 1..=lim0 {
+                let d = (2 * m - 1) as f64;
+                let vn = d * xfac.mul_add(vmm, -(yfac * wmm));
+                let wn = d * xfac.mul_add(wmm, yfac * vmm);
+                v[0][m] = vn;
+                w[0][m] = wn;
+                vmm = vn;
+                wmm = wn;
             }
-
-            vmm1mm1 = v[(m, m)];
-            wmm1mm1 = w[(m, m)];
-            let mut vnm2m = vmm1mm1;
-            let mut wnm2m = wmm1mm1;
-
-            let n = m + 1;
-            if n >= NP4 {
-                continue;
+        }
+        // Row 1 (k = 1)
+        {
+            let lim1 = m_lim(1);
+            for m in 0..=lim1 {
+                let d = (2 * m + 1) as f64 * zfac;
+                v[1][m] = d * v[0][m];
+                w[1][m] = d * w[0][m];
             }
-            let d = self.divisor_table[(n, m)] * zfac;
-            let mut vnm1m = d * vnm2m;
-            let mut wnm1m = d * wnm2m;
-            v[(n, m)] = vnm1m;
-            w[(n, m)] = wnm1m;
-
-            for n in (m + 2)..NP4 {
-                let d = self.divisor_table[(n, m)] * zfac;
-                let d2 = self.divisor_table2[(n, m)] * rfac;
-                let vnm = d.mul_add(vnm1m, -(d2 * vnm2m));
-                let wnm = d.mul_add(wnm1m, -(d2 * wnm2m));
-                v[(n, m)] = vnm;
-                w[(n, m)] = wnm;
-                vnm2m = vnm1m;
-                vnm1m = vnm;
-
-                wnm2m = wnm1m;
-                wnm1m = wnm;
+        }
+        // Rows r = 2..=DEG+1
+        for r in 2..=max_r {
+            let lim = m_lim(r);
+            let inv_k = INV_K[r];
+            let zk = zfac * inv_k;
+            let rk = rfac * inv_k;
+            let two_k_m1 = (2 * r - 1) as f64;
+            let k_m1 = (r - 1) as f64;
+            for m in 0..=lim {
+                let two_m = (2 * m) as f64;
+                let d = (two_m + two_k_m1) * zk;
+                let d2 = (two_m + k_m1) * rk;
+                v[r][m] = d.mul_add(v[r - 1][m], -(d2 * v[r - 2][m]));
+                w[r][m] = d.mul_add(w[r - 1][m], -(d2 * w[r - 2][m]));
             }
         }
 
-        (v, w)
+        let mut ax0 = 0.0;
+        let mut ay0 = 0.0;
+        let mut az = 0.0;
+        let mut ax_m = 0.0;
+        let mut ay_m = 0.0;
+
+        for k in 0..=DEG {
+            let m_hi = max_order.min(DEG - k);
+            let f1 = (k + 1) as f64;
+            let c0 = self.c_low[k][0];
+            ax0 -= c0 * v[k][1];
+            ay0 -= c0 * w[k][1];
+            az -= f1 * c0 * v[k + 1][0];
+
+            if m_hi >= 1 {
+                let f21 = ((k + 2) * (k + 1)) as f64;
+                let mut s_cvm1 = 0.0;
+                let mut s_cvp1 = 0.0;
+                let mut s_svm1 = 0.0;
+                let mut s_svp1 = 0.0;
+                let mut s_cv0 = 0.0;
+                for m in 1..=m_hi {
+                    let cnm = self.c_low[k][m];
+                    let snm = self.s_low[k][m];
+                    let vm1 = v[k + 2][m - 1];
+                    let wm1 = w[k + 2][m - 1];
+                    let vm = v[k + 1][m];
+                    let wm = w[k + 1][m];
+                    let vp1 = v[k][m + 1];
+                    let wp1 = w[k][m + 1];
+                    s_cvm1 += cnm.mul_add(vm1, snm * wm1);
+                    s_cvp1 += cnm.mul_add(vp1, snm * wp1);
+                    s_svm1 += snm.mul_add(vm1, -(cnm * wm1));
+                    s_svp1 += snm.mul_add(vp1, -(cnm * wp1));
+                    s_cv0 += cnm.mul_add(vm, snm * wm);
+                }
+                ax_m += f21.mul_add(s_cvm1, -s_cvp1);
+                ay_m += f21.mul_add(s_svm1, s_svp1);
+                az -= f1 * s_cv0;
+            }
+        }
+
+        let ax = ax0 + 0.5 * ax_m;
+        let ay = ay0 + 0.5 * ay_m;
+        numeris::vector![ax, ay, az] * self.gravity_constant / self.radius / self.radius
+    }
+
+    /// Direct small-degree acceleration and partials (`DEG <= SMALL_MAX_DEG`) using inline
+    /// `c_low`/`s_low` and a tiny compile-time-sized sub-diagonal table.
+    #[inline(always)]
+    fn accel_and_partials_small_core<const DEG: usize, const ROWS: usize>(
+        &self,
+        pos: &Vector3,
+        max_order: usize,
+    ) -> (Vector3, Matrix3) {
+        let rsq = pos.norm_squared();
+        let scale = self.radius / rsq;
+        let xfac = pos[0] * scale;
+        let yfac = pos[1] * scale;
+        let zfac = pos[2] * scale;
+        let rfac = self.radius * scale;
+
+        let max_r = DEG + 2;
+        let m_lim = |r: usize| (max_order + 2).min(max_r - r);
+
+        let mut v = [[0.0f64; ROWS]; ROWS];
+        let mut w = [[0.0f64; ROWS]; ROWS];
+
+        // Row 0
+        {
+            let mut vmm = self.radius / rsq.sqrt();
+            let mut wmm = 0.0;
+            v[0][0] = vmm;
+            w[0][0] = wmm;
+            let lim0 = m_lim(0);
+            for m in 1..=lim0 {
+                let d = (2 * m - 1) as f64;
+                let vn = d * xfac.mul_add(vmm, -(yfac * wmm));
+                let wn = d * xfac.mul_add(wmm, yfac * vmm);
+                v[0][m] = vn;
+                w[0][m] = wn;
+                vmm = vn;
+                wmm = wn;
+            }
+        }
+        // Row 1
+        {
+            let lim1 = m_lim(1);
+            for m in 0..=lim1 {
+                let d = (2 * m + 1) as f64 * zfac;
+                v[1][m] = d * v[0][m];
+                w[1][m] = d * w[0][m];
+            }
+        }
+        // Rows 2..=DEG+2
+        for r in 2..=max_r {
+            let lim = m_lim(r);
+            let inv_k = INV_K[r];
+            let zk = zfac * inv_k;
+            let rk = rfac * inv_k;
+            let two_k_m1 = (2 * r - 1) as f64;
+            let k_m1 = (r - 1) as f64;
+            let (v_prev, v_rest) = v.split_at_mut(r);
+            let (w_prev, w_rest) = w.split_at_mut(r);
+            let len = lim + 1;
+            let vm2 = &v_prev[r - 2][..len];
+            let wm2 = &w_prev[r - 2][..len];
+            let vm1 = &v_prev[r - 1][..len];
+            let wm1 = &w_prev[r - 1][..len];
+            let vcur = &mut v_rest[0][..len];
+            let wcur = &mut w_rest[0][..len];
+            for m in 0..len {
+                let two_m = (2 * m) as f64;
+                let d = (two_m + two_k_m1) * zk;
+                let d2 = (two_m + k_m1) * rk;
+                vcur[m] = d.mul_add(vm1[m], -(d2 * vm2[m]));
+                wcur[m] = d.mul_add(wm1[m], -(d2 * wm2[m]));
+            }
+        }
+
+        let mut ax0 = 0.0;
+        let mut ay0 = 0.0;
+        let mut az = 0.0;
+        let mut ax_m = 0.0;
+        let mut ay_m = 0.0;
+
+        let mut daxdx0 = 0.0;
+        let mut daxdy0 = 0.0;
+        let mut daxdz0 = 0.0;
+        let mut daydz0 = 0.0;
+        let mut dazdz = 0.0;
+        let mut daxdx_m = 0.0;
+        let mut daxdy_m = 0.0;
+        let mut daxdz_m = 0.0;
+        let mut daydz_m = 0.0;
+
+        for k in 0..=DEG {
+            let m_hi = max_order.min(DEG - k);
+            let f1 = (k + 1) as f64;
+            let f21 = (f1 + 1.0) * f1;
+            let c_k = &self.c_low[k];
+            let s_k = &self.s_low[k];
+            let v0 = &v[k];
+            let w0 = &w[k];
+            let v1 = &v[k + 1];
+            let w1 = &w[k + 1];
+            let v2 = &v[k + 2];
+            let w2 = &w[k + 2];
+
+            // m = 0
+            let c0 = c_k[0];
+            ax0 -= c0 * v0[1];
+            ay0 -= c0 * w0[1];
+            az -= f1 * c0 * v1[0];
+
+            let v_np2_0 = v2[0];
+            daxdx0 += c0 * f21.mul_add(-v_np2_0, v0[2]);
+            daxdy0 += c0 * w0[2];
+            daxdz0 += f1 * c0 * v1[1];
+            daydz0 += f1 * c0 * w1[1];
+            dazdz += f21 * c0 * v_np2_0;
+
+            if m_hi >= 1 && k + 3 < ROWS {
+                let f31 = (f1 + 2.0) * f21;
+                let v3 = &v[k + 3];
+                let w3 = &w[k + 3];
+                // m = 1
+                {
+                    let cnm = c_k[1];
+                    let snm = s_k[1];
+
+                    ax_m += f21.mul_add(
+                        cnm.mul_add(v2[0], snm * w2[0]),
+                        (-cnm).mul_add(v0[2], -(snm * w0[2])),
+                    );
+                    ay_m += f21.mul_add(
+                        (-cnm).mul_add(w2[0], snm * v2[0]),
+                        (-cnm).mul_add(w0[2], snm * v0[2]),
+                    );
+                    az -= f1 * cnm.mul_add(v1[1], snm * w1[1]);
+
+                    let vnp2mm1 = v3[0];
+                    let wnp2mm1 = w3[0];
+                    let vnp2m = v2[1];
+                    let wnp2m = w2[1];
+                    let vnp2mp1 = v1[2];
+                    let wnp2mp1 = w1[2];
+                    let vnp2mp2 = v0[3];
+                    let wnp2mp2 = w0[3];
+
+                    daxdx_m += f21.mul_add(
+                        -(3.0 * cnm).mul_add(vnp2m, snm * wnp2m),
+                        cnm.mul_add(vnp2mp2, snm * wnp2mp2),
+                    );
+                    daxdy_m += f21.mul_add(
+                        -cnm.mul_add(wnp2m, snm * vnp2m),
+                        cnm.mul_add(wnp2mp2, -(snm * vnp2mp2)),
+                    );
+                    daxdz_m += f1.mul_add(
+                        cnm.mul_add(vnp2mp1, snm * wnp2mp1),
+                        -(f31 * cnm.mul_add(vnp2mm1, snm * wnp2mm1)),
+                    );
+                    daydz_m += f1.mul_add(
+                        cnm.mul_add(wnp2mp1, -(snm * vnp2mp1)),
+                        f31 * cnm.mul_add(wnp2mm1, -(snm * vnp2mm1)),
+                    );
+                    dazdz += f21 * cnm.mul_add(vnp2m, snm * wnp2m);
+                }
+
+                // m >= 2
+                if m_hi >= 2 && k + 4 < ROWS {
+                    let f41 = (f1 + 3.0) * f31;
+                    let v4 = &v[k + 4];
+                    let w4 = &w[k + 4];
+                    let len = m_hi - 1;
+                    let c_m = &c_k[2..=m_hi];
+                    let s_m = &s_k[2..=m_hi];
+                    let v4_m = &v4[..len];
+                    let w4_m = &w4[..len];
+                    let v3_m = &v3[1..=len];
+                    let w3_m = &w3[1..=len];
+                    let v2_m1 = &v2[1..=len];
+                    let w2_m1 = &w2[1..=len];
+                    let v2_m = &v2[2..=m_hi];
+                    let w2_m = &w2[2..=m_hi];
+                    let v1_m = &v1[2..=m_hi];
+                    let w1_m = &w1[2..=m_hi];
+                    let v1_p1 = &v1[3..m_hi + 2];
+                    let w1_p1 = &w1[3..m_hi + 2];
+                    let v0_p1 = &v0[3..m_hi + 2];
+                    let w0_p1 = &w0[3..m_hi + 2];
+                    let v0_p2 = &v0[4..m_hi + 3];
+                    let w0_p2 = &w0[4..m_hi + 3];
+
+                    for i in 0..len {
+                        let cnm = c_m[i];
+                        let snm = s_m[i];
+
+                        let avm1 = v2_m1[i];
+                        let awm1 = w2_m1[i];
+                        let avm = v1_m[i];
+                        let awm = w1_m[i];
+                        let avp1 = v0_p1[i];
+                        let awp1 = w0_p1[i];
+                        ax_m += f21.mul_add(
+                            cnm.mul_add(avm1, snm * awm1),
+                            (-cnm).mul_add(avp1, -(snm * awp1)),
+                        );
+                        ay_m += f21.mul_add(
+                            (-cnm).mul_add(awm1, snm * avm1),
+                            (-cnm).mul_add(awp1, snm * avp1),
+                        );
+                        az -= f1 * cnm.mul_add(avm, snm * awm);
+
+                        let vnp2mm2 = v4_m[i];
+                        let wnp2mm2 = w4_m[i];
+                        let vnp2mm1 = v3_m[i];
+                        let wnp2mm1 = w3_m[i];
+                        let vnp2m = v2_m[i];
+                        let wnp2m = w2_m[i];
+                        let vnp2mp1 = v1_p1[i];
+                        let wnp2mp1 = w1_p1[i];
+                        let vnp2mp2 = v0_p2[i];
+                        let wnp2mp2 = w0_p2[i];
+
+                        let daz_term = f21 * cnm.mul_add(vnp2m, snm * wnp2m);
+                        dazdz += daz_term;
+                        daxdx_m += f41.mul_add(
+                            cnm.mul_add(vnp2mm2, snm * wnp2mm2),
+                            2.0f64.mul_add(-daz_term, cnm.mul_add(vnp2mp2, snm * wnp2mp2)),
+                        );
+                        daxdy_m += f41.mul_add(
+                            -cnm.mul_add(wnp2mm2, -(snm * vnp2mm2)),
+                            cnm.mul_add(wnp2mp2, -(snm * vnp2mp2)),
+                        );
+                        daxdz_m += f1.mul_add(
+                            cnm.mul_add(vnp2mp1, snm * wnp2mp1),
+                            -(f31 * cnm.mul_add(vnp2mm1, snm * wnp2mm1)),
+                        );
+                        daydz_m += f1.mul_add(
+                            cnm.mul_add(wnp2mp1, -(snm * vnp2mp1)),
+                            f31 * cnm.mul_add(wnp2mm1, -(snm * vnp2mm1)),
+                        );
+                    }
+                }
+            }
+        }
+
+        let ax = ax0 + 0.5 * ax_m;
+        let ay = ay0 + 0.5 * ay_m;
+        let accel =
+            numeris::vector![ax, ay, az] * self.gravity_constant / self.radius / self.radius;
+
+        let daxdx = 0.5 * daxdx0 + 0.25 * daxdx_m;
+        let daxdy = 0.5 * daxdy0 + 0.25 * daxdy_m;
+        let daxdz = daxdz0 + 0.5 * daxdz_m;
+        let daydz = daydz0 + 0.5 * daydz_m;
+        let daydy = -daxdx - dazdz;
+        let partials = Matrix3::new([
+            [daxdx, daxdy, daxdz],
+            [daxdy, daydy, daydz],
+            [daxdz, daydz, dazdz],
+        ]) * self.gravity_constant
+            / self.radius.powi(3);
+
+        (accel, partials)
+    }
+
+    #[inline(always)]
+    fn accel_fixed<const DEG: usize, const ROWS: usize>(
+        &self,
+        pos: &Vector3,
+        max_order: usize,
+    ) -> Vector3 {
+        if max_order == DEG {
+            self.accel_small_core::<DEG, ROWS>(pos, DEG)
+        } else {
+            self.accel_small_core::<DEG, ROWS>(pos, max_order)
+        }
+    }
+
+    #[inline(always)]
+    fn accel_and_partials_fixed<const DEG: usize, const ROWS: usize>(
+        &self,
+        pos: &Vector3,
+        max_order: usize,
+    ) -> (Vector3, Matrix3) {
+        if max_order == DEG {
+            self.accel_and_partials_small_core::<DEG, ROWS>(pos, DEG)
+        } else {
+            self.accel_and_partials_small_core::<DEG, ROWS>(pos, max_order)
+        }
+    }
+
+    #[inline(always)]
+    fn accel_scalar_dispatch(&self, pos: &Vector3, degree: usize, max_order: usize) -> Vector3 {
+        match degree {
+            1 => self.accel_fixed::<1, 3>(pos, max_order),
+            2 => self.accel_fixed::<2, 4>(pos, max_order),
+            3 => self.accel_fixed::<3, 5>(pos, max_order),
+            4 => self.accel_fixed::<4, 6>(pos, max_order),
+            5 => self.accel_fixed::<5, 7>(pos, max_order),
+            6 => self.accel_fixed::<6, 8>(pos, max_order),
+            _ if max_order <= 5 => self.accel_scalar::<8>(pos, degree, max_order),
+            _ => self.accel_scalar::<MAX_COEFF_DIM>(pos, degree, max_order),
+        }
+    }
+
+    #[inline(always)]
+    fn accel_and_partials_scalar_dispatch(
+        &self,
+        pos: &Vector3,
+        degree: usize,
+        max_order: usize,
+    ) -> (Vector3, Matrix3) {
+        match degree {
+            1 => self.accel_and_partials_fixed::<1, 4>(pos, max_order),
+            2 => self.accel_and_partials_fixed::<2, 5>(pos, max_order),
+            3 => self.accel_and_partials_fixed::<3, 6>(pos, max_order),
+            4 => self.accel_and_partials_fixed::<4, 7>(pos, max_order),
+            5 => self.accel_and_partials_fixed::<5, 8>(pos, max_order),
+            6 => self.accel_and_partials_fixed::<6, 9>(pos, max_order),
+            _ if max_order <= 5 => self.accel_and_partials_scalar::<8>(pos, degree, max_order),
+            _ => self.accel_and_partials_scalar::<MAX_COEFF_DIM>(pos, degree, max_order),
+        }
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    unsafe fn accel_scalar_avx2_fma(
+        &self,
+        pos: &Vector3,
+        degree: usize,
+        max_order: usize,
+    ) -> Vector3 {
+        self.accel_scalar_dispatch(pos, degree, max_order)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    unsafe fn accel_and_partials_scalar_avx2_fma(
+        &self,
+        pos: &Vector3,
+        degree: usize,
+        max_order: usize,
+    ) -> (Vector3, Matrix3) {
+        self.accel_and_partials_scalar_dispatch(pos, degree, max_order)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "fma")]
+    unsafe fn accel_fma(&self, pos: &Vector3, degree: usize, max_order: usize) -> Vector3 {
+        self.accel_scalar_dispatch(pos, degree, max_order)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "fma")]
+    unsafe fn accel_and_partials_fma(
+        &self,
+        pos: &Vector3,
+        degree: usize,
+        max_order: usize,
+    ) -> (Vector3, Matrix3) {
+        self.accel_and_partials_scalar_dispatch(pos, degree, max_order)
+    }
+
+    /// Fill sub-diagonal `k = 0` (the diagonal `V_{m,m}, W_{m,m}`) for `m = 0..=m_lim`.
+    #[inline(always)]
+    fn legendre_diag(
+        radius: f64,
+        rsq: f64,
+        xfac: f64,
+        yfac: f64,
+        m_lim: usize,
+        v0: &mut [f64],
+        w0: &mut [f64],
+    ) {
+        let mut vmm = radius / rsq.sqrt();
+        let mut wmm = 0.0;
+        v0[0] = vmm;
+        w0[0] = wmm;
+        for m in 1..=m_lim {
+            let d = (2 * m - 1) as f64;
+            let vn = d * xfac.mul_add(vmm, -(yfac * wmm));
+            let wn = d * xfac.mul_add(wmm, yfac * vmm);
+            v0[m] = vn;
+            w0[m] = wn;
+            vmm = vn;
+            wmm = wn;
+        }
+    }
+
+    /// Fill sub-diagonal `k = 1` (`V_{m+1,m}, W_{m+1,m}`) for `m = 0..=m_lim` (scalar).
+    #[inline(always)]
+    fn legendre_row1_scalar(
+        zfac: f64,
+        m_lim: usize,
+        v0: &[f64],
+        w0: &[f64],
+        v1: &mut [f64],
+        w1: &mut [f64],
+    ) {
+        let len = m_lim + 1;
+        let v0 = &v0[..len];
+        let w0 = &w0[..len];
+        let v1 = &mut v1[..len];
+        let w1 = &mut w1[..len];
+        for m in 0..len {
+            let d = (2 * m + 1) as f64 * zfac;
+            v1[m] = d * v0[m];
+            w1[m] = d * w0[m];
+        }
+    }
+
+    /// Fill sub-diagonal `k >= 2` (`V_{m+k,m}, W_{m+k,m}`) for `m = 0..=m_lim` (scalar).
+    #[inline(always)]
+    #[allow(clippy::too_many_arguments)]
+    fn legendre_row_k_scalar(
+        k: usize,
+        zfac: f64,
+        rfac: f64,
+        m_lim: usize,
+        v_m2: &[f64],
+        w_m2: &[f64],
+        v_m1: &[f64],
+        w_m1: &[f64],
+        v_cur: &mut [f64],
+        w_cur: &mut [f64],
+    ) {
+        let len = m_lim + 1;
+        let v_m2 = &v_m2[..len];
+        let w_m2 = &w_m2[..len];
+        let v_m1 = &v_m1[..len];
+        let w_m1 = &w_m1[..len];
+        let v_cur = &mut v_cur[..len];
+        let w_cur = &mut w_cur[..len];
+        let inv_k = INV_K[k];
+        let zk = zfac * inv_k;
+        let rk = rfac * inv_k;
+        let two_k_m1 = (2 * k - 1) as f64;
+        let k_m1 = (k - 1) as f64;
+        for m in 0..len {
+            let two_m = (2 * m) as f64;
+            let d = (two_m + two_k_m1) * zk;
+            let d2 = (two_m + k_m1) * rk;
+            v_cur[m] = d.mul_add(v_m1[m], -(d2 * v_m2[m]));
+            w_cur[m] = d.mul_add(w_m1[m], -(d2 * w_m2[m]));
+        }
+    }
+
+    /// Portable scalar acceleration using a 3-row sub-diagonal (`k = n - m`) ring buffer
+    /// and contiguous `c_diag` / `s_diag` tables. See Montenbruck & Gill Eq. 3.33.
+    #[inline(always)]
+    fn accel_scalar<const BUF: usize>(
+        &self,
+        pos: &Vector3,
+        degree: usize,
+        max_order: usize,
+    ) -> Vector3 {
+        let rsq = pos.norm_squared();
+        let scale = self.radius / rsq;
+        let xfac = pos[0] * scale;
+        let yfac = pos[1] * scale;
+        let zfac = pos[2] * scale;
+        let rfac = self.radius * scale;
+
+        let max_r = degree + 1;
+        let m_lim = |r: usize| (max_order + 1).min(max_r - r);
+
+        let mut v_ring = [[0.0f64; BUF]; 3];
+        let mut w_ring = [[0.0f64; BUF]; 3];
+
+        // Row 0 (diagonal k = 0)
+        Self::legendre_diag(
+            self.radius,
+            rsq,
+            xfac,
+            yfac,
+            m_lim(0),
+            &mut v_ring[0],
+            &mut w_ring[0],
+        );
+        // Row 1 (k = 1)
+        {
+            let (v0, v_rest) = v_ring.split_at_mut(1);
+            let (w0, w_rest) = w_ring.split_at_mut(1);
+            Self::legendre_row1_scalar(
+                zfac,
+                m_lim(1),
+                &v0[0],
+                &w0[0],
+                &mut v_rest[0],
+                &mut w_rest[0],
+            );
+        }
+        // Row 2 (k = 2)
+        {
+            let (v_prev, v_cur) = v_ring.split_at_mut(2);
+            let (w_prev, w_cur) = w_ring.split_at_mut(2);
+            Self::legendre_row_k_scalar(
+                2,
+                zfac,
+                rfac,
+                m_lim(2),
+                &v_prev[0],
+                &w_prev[0],
+                &v_prev[1],
+                &w_prev[1],
+                &mut v_cur[0],
+                &mut w_cur[0],
+            );
+        }
+
+        let (mut r0, mut r1, mut r2) = (0usize, 1usize, 2usize);
+        let mut ax0 = 0.0;
+        let mut ay0 = 0.0;
+        let mut az = 0.0;
+        let mut ax_m = 0.0;
+        let mut ay_m = 0.0;
+
+        for k in 0..=degree {
+            let off = self.diag_offsets[k];
+            let m_hi = max_order.min(degree - k);
+            let c_row = &self.c_diag[off..=off + m_hi];
+            let s_row = &self.s_diag[off..=off + m_hi];
+
+            let f1 = (k + 1) as f64;
+            // m = 0
+            let c0 = c_row[0];
+            ax0 -= c0 * v_ring[r0][1];
+            ay0 -= c0 * w_ring[r0][1];
+            az -= f1 * c0 * v_ring[r1][0];
+
+            // m >= 1
+            if m_hi >= 1 {
+                let f21 = ((k + 2) * (k + 1)) as f64;
+                let c_m = &c_row[1..=m_hi];
+                let s_m = &s_row[1..=m_hi];
+                let v0_m = &v_ring[r0][2..m_hi + 2];
+                let w0_m = &w_ring[r0][2..m_hi + 2];
+                let v1_m = &v_ring[r1][1..=m_hi];
+                let w1_m = &w_ring[r1][1..=m_hi];
+                let v2_m = &v_ring[r2][..m_hi];
+                let w2_m = &w_ring[r2][..m_hi];
+                let mut s_cvm1 = 0.0;
+                let mut s_cvp1 = 0.0;
+                let mut s_svm1 = 0.0;
+                let mut s_svp1 = 0.0;
+                let mut s_cv0 = 0.0;
+                for i in 0..m_hi {
+                    let cnm = c_m[i];
+                    let snm = s_m[i];
+                    let vm1 = v2_m[i];
+                    let wm1 = w2_m[i];
+                    let vm = v1_m[i];
+                    let wm = w1_m[i];
+                    let vp1 = v0_m[i];
+                    let wp1 = w0_m[i];
+
+                    s_cvm1 += cnm.mul_add(vm1, snm * wm1);
+                    s_cvp1 += cnm.mul_add(vp1, snm * wp1);
+                    s_svm1 += snm.mul_add(vm1, -(cnm * wm1));
+                    s_svp1 += snm.mul_add(vp1, -(cnm * wp1));
+                    s_cv0 += cnm.mul_add(vm, snm * wm);
+                }
+                ax_m += f21.mul_add(s_cvm1, -s_cvp1);
+                ay_m += f21.mul_add(s_svm1, s_svp1);
+                az -= f1 * s_cv0;
+            }
+
+            if k < degree {
+                (r0, r1, r2) = (r1, r2, r0);
+                let next_r = k + 3;
+                if next_r <= max_r {
+                    let lim = m_lim(next_r);
+                    let inv_k = INV_K[next_r];
+                    let zk = zfac * inv_k;
+                    let rk = rfac * inv_k;
+                    let two_k_m1 = (2 * next_r - 1) as f64;
+                    let k_m1 = (next_r - 1) as f64;
+                    for m in 0..=lim {
+                        let two_m = (2 * m) as f64;
+                        let d = (two_m + two_k_m1) * zk;
+                        let d2 = (two_m + k_m1) * rk;
+                        v_ring[r2][m] = d.mul_add(v_ring[r1][m], -(d2 * v_ring[r0][m]));
+                        w_ring[r2][m] = d.mul_add(w_ring[r1][m], -(d2 * w_ring[r0][m]));
+                    }
+                }
+            }
+        }
+
+        let ax = ax0 + 0.5 * ax_m;
+        let ay = ay0 + 0.5 * ay_m;
+        numeris::vector![ax, ay, az] * self.gravity_constant / self.radius / self.radius
+    }
+
+    /// Portable scalar acceleration and position partials using a 5-row sub-diagonal
+    /// (`k = n - m`) ring buffer. See Montenbruck & Gill Eqs. 3.33 and 7.65–7.69.
+    #[inline(always)]
+    fn accel_and_partials_scalar<const BUF: usize>(
+        &self,
+        pos: &Vector3,
+        degree: usize,
+        max_order: usize,
+    ) -> (Vector3, Matrix3) {
+        let rsq = pos.norm_squared();
+        let scale = self.radius / rsq;
+        let xfac = pos[0] * scale;
+        let yfac = pos[1] * scale;
+        let zfac = pos[2] * scale;
+        let rfac = self.radius * scale;
+
+        let max_r = degree + 2;
+        let m_lim = |r: usize| (max_order + 2).min(max_r - r);
+
+        let mut v_ring = [[0.0f64; BUF]; 5];
+        let mut w_ring = [[0.0f64; BUF]; 5];
+
+        Self::legendre_diag(
+            self.radius,
+            rsq,
+            xfac,
+            yfac,
+            m_lim(0),
+            &mut v_ring[0],
+            &mut w_ring[0],
+        );
+        {
+            let (v0, v_rest) = v_ring.split_at_mut(1);
+            let (w0, w_rest) = w_ring.split_at_mut(1);
+            Self::legendre_row1_scalar(
+                zfac,
+                m_lim(1),
+                &v0[0],
+                &w0[0],
+                &mut v_rest[0],
+                &mut w_rest[0],
+            );
+        }
+        let prefill_max = max_r.min(4);
+        for r in 2..=prefill_max {
+            let (v_prev, v_cur) = v_ring.split_at_mut(r);
+            let (w_prev, w_cur) = w_ring.split_at_mut(r);
+            Self::legendre_row_k_scalar(
+                r,
+                zfac,
+                rfac,
+                m_lim(r),
+                &v_prev[r - 2],
+                &w_prev[r - 2],
+                &v_prev[r - 1],
+                &w_prev[r - 1],
+                &mut v_cur[0],
+                &mut w_cur[0],
+            );
+        }
+
+        let (mut r0, mut r1, mut r2, mut r3, mut r4) = (0usize, 1usize, 2usize, 3usize, 4usize);
+        let mut ax0 = 0.0;
+        let mut ay0 = 0.0;
+        let mut az = 0.0;
+        let mut ax_m = 0.0;
+        let mut ay_m = 0.0;
+
+        let mut daxdx0 = 0.0;
+        let mut daxdy0 = 0.0;
+        let mut daxdz0 = 0.0;
+        let mut daydz0 = 0.0;
+        let mut dazdz = 0.0;
+        let mut daxdx_m = 0.0;
+        let mut daxdy_m = 0.0;
+        let mut daxdz_m = 0.0;
+        let mut daydz_m = 0.0;
+
+        for k in 0..=degree {
+            let off = self.diag_offsets[k];
+            let m_hi = max_order.min(degree - k);
+            let c_row = &self.c_diag[off..=off + m_hi];
+            let s_row = &self.s_diag[off..=off + m_hi];
+
+            let f1 = (k + 1) as f64;
+            let f21 = (f1 + 1.0) * f1;
+
+            // m = 0 (accel + partials)
+            let c0 = c_row[0];
+            ax0 -= c0 * v_ring[r0][1];
+            ay0 -= c0 * w_ring[r0][1];
+            az -= f1 * c0 * v_ring[r1][0];
+
+            let v_np2_0 = v_ring[r2][0];
+            daxdx0 += c0 * f21.mul_add(-v_np2_0, v_ring[r0][2]);
+            daxdy0 += c0 * w_ring[r0][2];
+            daxdz0 += f1 * c0 * v_ring[r1][1];
+            daydz0 += f1 * c0 * w_ring[r1][1];
+            dazdz += f21 * c0 * v_np2_0;
+
+            if m_hi >= 1 {
+                let f31 = (f1 + 2.0) * f21;
+                let v0 = &v_ring[r0];
+                let w0 = &w_ring[r0];
+                let v1 = &v_ring[r1];
+                let w1 = &w_ring[r1];
+                let v2 = &v_ring[r2];
+                let w2 = &w_ring[r2];
+                let v3 = &v_ring[r3];
+                let w3 = &w_ring[r3];
+
+                // Accel for m = 1..=m_hi
+                {
+                    let c_m = &c_row[1..=m_hi];
+                    let s_m = &s_row[1..=m_hi];
+                    let v0_m = &v0[2..m_hi + 2];
+                    let w0_m = &w0[2..m_hi + 2];
+                    let v1_m = &v1[1..=m_hi];
+                    let w1_m = &w1[1..=m_hi];
+                    let v2_m = &v2[..m_hi];
+                    let w2_m = &w2[..m_hi];
+                    let mut sa_cvm1 = 0.0;
+                    let mut sa_cvp1 = 0.0;
+                    let mut sa_svm1 = 0.0;
+                    let mut sa_svp1 = 0.0;
+                    let mut sa_cv0 = 0.0;
+                    for i in 0..m_hi {
+                        let cnm = c_m[i];
+                        let snm = s_m[i];
+                        let avm1 = v2_m[i];
+                        let awm1 = w2_m[i];
+                        let avm = v1_m[i];
+                        let awm = w1_m[i];
+                        let avp1 = v0_m[i];
+                        let awp1 = w0_m[i];
+                        sa_cvm1 += cnm.mul_add(avm1, snm * awm1);
+                        sa_cvp1 += cnm.mul_add(avp1, snm * awp1);
+                        sa_svm1 += snm.mul_add(avm1, -(cnm * awm1));
+                        sa_svp1 += snm.mul_add(avp1, -(cnm * awp1));
+                        sa_cv0 += cnm.mul_add(avm, snm * awm);
+                    }
+                    ax_m += f21.mul_add(sa_cvm1, -sa_cvp1);
+                    ay_m += f21.mul_add(sa_svm1, sa_svp1);
+                    az -= f1 * sa_cv0;
+                }
+
+                // Partials for m = 1
+                {
+                    let cnm = c_row[1];
+                    let snm = s_row[1];
+                    let vnp2mm1 = v3[0];
+                    let wnp2mm1 = w3[0];
+                    let vnp2m = v2[1];
+                    let wnp2m = w2[1];
+                    let vnp2mp1 = v1[2];
+                    let wnp2mp1 = w1[2];
+                    let vnp2mp2 = v0[3];
+                    let wnp2mp2 = w0[3];
+
+                    daxdx_m += f21.mul_add(
+                        -(3.0 * cnm).mul_add(vnp2m, snm * wnp2m),
+                        cnm.mul_add(vnp2mp2, snm * wnp2mp2),
+                    );
+                    daxdy_m += f21.mul_add(
+                        -cnm.mul_add(wnp2m, snm * vnp2m),
+                        cnm.mul_add(wnp2mp2, -(snm * vnp2mp2)),
+                    );
+                    daxdz_m += f1.mul_add(
+                        cnm.mul_add(vnp2mp1, snm * wnp2mp1),
+                        -(f31 * cnm.mul_add(vnp2mm1, snm * wnp2mm1)),
+                    );
+                    daydz_m += f1.mul_add(
+                        cnm.mul_add(wnp2mp1, -(snm * vnp2mp1)),
+                        f31 * cnm.mul_add(wnp2mm1, -(snm * vnp2mm1)),
+                    );
+                    dazdz += f21 * cnm.mul_add(vnp2m, snm * wnp2m);
+                }
+
+                // Partials for m = 2..=m_hi (split into even/odd passes to avoid register spills)
+                if m_hi >= 2 {
+                    let f41 = (f1 + 3.0) * f31;
+                    let len = m_hi - 1;
+                    let c_m = &c_row[2..=m_hi];
+                    let s_m = &s_row[2..=m_hi];
+                    let v4_m = &v_ring[r4][..len];
+                    let w4_m = &w_ring[r4][..len];
+                    let v2_m = &v2[2..=m_hi];
+                    let w2_m = &w2[2..=m_hi];
+                    let v0_m = &v0[4..m_hi + 3];
+                    let w0_m = &w0[4..m_hi + 3];
+
+                    let mut sp_cmm2 = 0.0;
+                    let mut sp_cm0 = 0.0;
+                    let mut sp_cmp2 = 0.0;
+                    let mut sp_smm2 = 0.0;
+                    let mut sp_smp2 = 0.0;
+                    for i in 0..len {
+                        let cnm = c_m[i];
+                        let snm = s_m[i];
+                        let vmm2 = v4_m[i];
+                        let wmm2 = w4_m[i];
+                        let vm = v2_m[i];
+                        let wm = w2_m[i];
+                        let vmp2 = v0_m[i];
+                        let wmp2 = w0_m[i];
+
+                        sp_cmm2 += cnm.mul_add(vmm2, snm * wmm2);
+                        sp_cm0 += cnm.mul_add(vm, snm * wm);
+                        sp_cmp2 += cnm.mul_add(vmp2, snm * wmp2);
+                        sp_smm2 += snm.mul_add(vmm2, -(cnm * wmm2));
+                        sp_smp2 += cnm.mul_add(wmp2, -(snm * vmp2));
+                    }
+                    let daz_k = f21 * sp_cm0;
+                    dazdz += daz_k;
+                    daxdx_m += f41.mul_add(sp_cmm2, 2.0f64.mul_add(-daz_k, sp_cmp2));
+                    daxdy_m += f41.mul_add(sp_smm2, sp_smp2);
+
+                    let v3_m = &v3[1..=len];
+                    let w3_m = &w3[1..=len];
+                    let v1_m = &v1[3..m_hi + 2];
+                    let w1_m = &w1[3..m_hi + 2];
+                    let mut sp_cmm1 = 0.0;
+                    let mut sp_cmp1 = 0.0;
+                    let mut sp_smm1 = 0.0;
+                    let mut sp_smp1 = 0.0;
+                    for i in 0..len {
+                        let cnm = c_m[i];
+                        let snm = s_m[i];
+                        let vmm1 = v3_m[i];
+                        let wmm1 = w3_m[i];
+                        let vmp1 = v1_m[i];
+                        let wmp1 = w1_m[i];
+
+                        sp_cmm1 += cnm.mul_add(vmm1, snm * wmm1);
+                        sp_cmp1 += cnm.mul_add(vmp1, snm * wmp1);
+                        sp_smm1 += cnm.mul_add(wmm1, -(snm * vmm1));
+                        sp_smp1 += cnm.mul_add(wmp1, -(snm * vmp1));
+                    }
+                    daxdz_m += f1.mul_add(sp_cmp1, -(f31 * sp_cmm1));
+                    daydz_m += f1.mul_add(sp_smp1, f31 * sp_smm1);
+                }
+            }
+
+            if k < degree {
+                (r0, r1, r2, r3, r4) = (r1, r2, r3, r4, r0);
+                let next_r = k + 5;
+                if next_r <= max_r {
+                    let lim = m_lim(next_r);
+                    let inv_k = INV_K[next_r];
+                    let zk = zfac * inv_k;
+                    let rk = rfac * inv_k;
+                    let two_k_m1 = (2 * next_r - 1) as f64;
+                    let k_m1 = (next_r - 1) as f64;
+                    for m in 0..=lim {
+                        let two_m = (2 * m) as f64;
+                        let d = (two_m + two_k_m1) * zk;
+                        let d2 = (two_m + k_m1) * rk;
+                        v_ring[r4][m] = d.mul_add(v_ring[r3][m], -(d2 * v_ring[r2][m]));
+                        w_ring[r4][m] = d.mul_add(w_ring[r3][m], -(d2 * w_ring[r2][m]));
+                    }
+                }
+            }
+        }
+
+        let ax = ax0 + 0.5 * ax_m;
+        let ay = ay0 + 0.5 * ay_m;
+        let accel =
+            numeris::vector![ax, ay, az] * self.gravity_constant / self.radius / self.radius;
+
+        let daxdx = 0.5 * daxdx0 + 0.25 * daxdx_m;
+        let daxdy = 0.5 * daxdy0 + 0.25 * daxdy_m;
+        let daxdz = daxdz0 + 0.5 * daxdz_m;
+        let daydz = daydz0 + 0.5 * daydz_m;
+        // From fact that laplacian is zero
+        let daydy = -daxdx - dazdz;
+        let partials = Matrix3::new([
+            [daxdx, daxdy, daxdz],
+            [daxdy, daydy, daydz],
+            [daxdz, daydz, dazdz],
+        ]) * self.gravity_constant
+            / self.radius.powi(3);
+
+        (accel, partials)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2")]
+    #[inline]
+    unsafe fn hsum256_pd(v: std::arch::x86_64::__m256d) -> f64 {
+        use std::arch::x86_64::*;
+        let hi = _mm256_extractf128_pd::<1>(v);
+        let lo = _mm256_castpd256_pd128(v);
+        let sum2 = _mm_add_pd(lo, hi);
+        let high64 = _mm_unpackhi_pd(sum2, sum2);
+        _mm_cvtsd_f64(_mm_add_sd(sum2, high64))
+    }
+
+    /// Fill sub-diagonal `k = 1` for `m = 0..=m_lim` using 4-wide aligned AVX2.
+    ///
+    /// # Safety
+    /// Caller must ensure `avx2` is enabled, all pointers are 32-byte aligned into
+    /// `AVX2_RING_LEN`-element rows, and `v0`/`w0` are initialized through the 4-element
+    /// block covering `m_lim`.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    #[inline]
+    unsafe fn legendre_row1_avx2(
+        zfac: f64,
+        m_lim: usize,
+        v0: *const f64,
+        w0: *const f64,
+        v1: *mut f64,
+        w1: *mut f64,
+    ) {
+        use std::arch::x86_64::*;
+        let vstep = _mm256_set1_pd(8.0 * zfac);
+        let mut vdz = _mm256_mul_pd(_mm256_setr_pd(1.0, 3.0, 5.0, 7.0), _mm256_set1_pd(zfac));
+        let mut m = 0usize;
+        while m <= m_lim {
+            let vv0 = _mm256_load_pd(v0.add(m));
+            let vw0 = _mm256_load_pd(w0.add(m));
+            _mm256_store_pd(v1.add(m), _mm256_mul_pd(vdz, vv0));
+            _mm256_store_pd(w1.add(m), _mm256_mul_pd(vdz, vw0));
+            vdz = _mm256_add_pd(vdz, vstep);
+            m += 4;
+        }
+    }
+
+    /// Fill sub-diagonal `k >= 2` for `m = 0..=m_lim` using 4-wide aligned AVX2+FMA.
+    ///
+    /// # Safety
+    /// Caller must ensure `avx2` and `fma` are enabled, `k < MAX_COEFF_DIM`,
+    /// all pointers are 32-byte aligned into `AVX2_RING_LEN`-element rows, and
+    /// `v_m2`/`w_m2`/`v_m1`/`w_m1` are initialized through the 4-element block covering `m_lim`.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn legendre_row_k_avx2(
+        k: usize,
+        zfac: f64,
+        rfac: f64,
+        m_lim: usize,
+        v_m2: *const f64,
+        w_m2: *const f64,
+        v_m1: *const f64,
+        w_m1: *const f64,
+        v_cur: *mut f64,
+        w_cur: *mut f64,
+    ) {
+        use std::arch::x86_64::*;
+        let inv_k = *INV_K.get_unchecked(k);
+        let zk = zfac * inv_k;
+        let rk = rfac * inv_k;
+        let two_k_m1 = (2 * k - 1) as f64;
+        let k_m1 = (k - 1) as f64;
+
+        let vbase = _mm256_setr_pd(0.0, 2.0, 4.0, 6.0);
+        let mut vd = _mm256_mul_pd(
+            _mm256_add_pd(vbase, _mm256_set1_pd(two_k_m1)),
+            _mm256_set1_pd(zk),
+        );
+        let mut vd2 = _mm256_mul_pd(
+            _mm256_add_pd(vbase, _mm256_set1_pd(k_m1)),
+            _mm256_set1_pd(rk),
+        );
+        let vstep_z = _mm256_set1_pd(8.0 * zk);
+        let vstep_r = _mm256_set1_pd(8.0 * rk);
+
+        let mut m = 0usize;
+        while m <= m_lim {
+            let vm1 = _mm256_load_pd(v_m1.add(m));
+            let vm2 = _mm256_load_pd(v_m2.add(m));
+            let wm1 = _mm256_load_pd(w_m1.add(m));
+            let wm2 = _mm256_load_pd(w_m2.add(m));
+
+            let vres = _mm256_fmsub_pd(vd, vm1, _mm256_mul_pd(vd2, vm2));
+            let wres = _mm256_fmsub_pd(vd, wm1, _mm256_mul_pd(vd2, wm2));
+            _mm256_store_pd(v_cur.add(m), vres);
+            _mm256_store_pd(w_cur.add(m), wres);
+
+            vd = _mm256_add_pd(vd, vstep_z);
+            vd2 = _mm256_add_pd(vd2, vstep_r);
+            m += 4;
+        }
+    }
+
+    /// Accumulate `m = m_start..=m_hi` acceleration terms for sub-diagonal `k` using AVX2+FMA.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn accel_m_range_avx2(
+        m_start: usize,
+        m_hi: usize,
+        f1: f64,
+        f21: f64,
+        c_ptr: *const f64,
+        s_ptr: *const f64,
+        v0: *const f64,
+        w0: *const f64,
+        v1: *const f64,
+        w1: *const f64,
+        v2: *const f64,
+        w2: *const f64,
+        vax: &mut std::arch::x86_64::__m256d,
+        vay: &mut std::arch::x86_64::__m256d,
+        vaz: &mut std::arch::x86_64::__m256d,
+        ax_m: &mut f64,
+        ay_m: &mut f64,
+        az: &mut f64,
+    ) {
+        use std::arch::x86_64::*;
+        let mut m = m_start;
+        if m + 3 <= m_hi {
+            let mut s_cvm1 = _mm256_setzero_pd();
+            let mut s_cvp1 = _mm256_setzero_pd();
+            let mut s_svm1 = _mm256_setzero_pd();
+            let mut s_svp1 = _mm256_setzero_pd();
+            let mut s_cv0 = _mm256_setzero_pd();
+
+            while m + 3 <= m_hi {
+                let c = _mm256_loadu_pd(c_ptr.add(m));
+                let s = _mm256_loadu_pd(s_ptr.add(m));
+
+                let vm1 = _mm256_loadu_pd(v2.add(m - 1));
+                let wm1 = _mm256_loadu_pd(w2.add(m - 1));
+                let vm = _mm256_loadu_pd(v1.add(m));
+                let wm = _mm256_loadu_pd(w1.add(m));
+                let vp1 = _mm256_loadu_pd(v0.add(m + 1));
+                let wp1 = _mm256_loadu_pd(w0.add(m + 1));
+
+                s_cvm1 = _mm256_add_pd(s_cvm1, _mm256_fmadd_pd(c, vm1, _mm256_mul_pd(s, wm1)));
+                s_cvp1 = _mm256_add_pd(s_cvp1, _mm256_fmadd_pd(c, vp1, _mm256_mul_pd(s, wp1)));
+                s_svm1 = _mm256_add_pd(s_svm1, _mm256_fmsub_pd(s, vm1, _mm256_mul_pd(c, wm1)));
+                s_svp1 = _mm256_add_pd(s_svp1, _mm256_fmsub_pd(s, vp1, _mm256_mul_pd(c, wp1)));
+                s_cv0 = _mm256_add_pd(s_cv0, _mm256_fmadd_pd(c, vm, _mm256_mul_pd(s, wm)));
+
+                m += 4;
+            }
+
+            let vf1 = _mm256_set1_pd(f1);
+            let vf21 = _mm256_set1_pd(f21);
+            *vax = _mm256_add_pd(*vax, _mm256_fmsub_pd(vf21, s_cvm1, s_cvp1));
+            *vay = _mm256_add_pd(*vay, _mm256_fmadd_pd(vf21, s_svm1, s_svp1));
+            *vaz = _mm256_fnmadd_pd(vf1, s_cv0, *vaz);
+        }
+        while m <= m_hi {
+            let cnm = *c_ptr.add(m);
+            let snm = *s_ptr.add(m);
+            let vm1 = *v2.add(m - 1);
+            let wm1 = *w2.add(m - 1);
+            let vm = *v1.add(m);
+            let wm = *w1.add(m);
+            let vp1 = *v0.add(m + 1);
+            let wp1 = *w0.add(m + 1);
+
+            *ax_m += f21.mul_add(
+                cnm.mul_add(vm1, snm * wm1),
+                (-cnm).mul_add(vp1, -(snm * wp1)),
+            );
+            *ay_m += f21.mul_add(
+                (-cnm).mul_add(wm1, snm * vm1),
+                (-cnm).mul_add(wp1, snm * vp1),
+            );
+            *az -= f1 * cnm.mul_add(vm, snm * wm);
+            m += 1;
+        }
+    }
+
+    /// Accumulate `m = 2..=m_hi` partial-derivative terms for sub-diagonal `k` using two
+    /// register-pressure-free AVX2+FMA passes (even-offset `r0/r2/r4` then odd-offset `r1/r3`).
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn partials_m2_range_avx2(
+        m_hi: usize,
+        f1: f64,
+        f21: f64,
+        f31: f64,
+        f41: f64,
+        c_ptr: *const f64,
+        s_ptr: *const f64,
+        v0: *const f64,
+        w0: *const f64,
+        v1: *const f64,
+        w1: *const f64,
+        v2: *const f64,
+        w2: *const f64,
+        v3: *const f64,
+        w3: *const f64,
+        v4: *const f64,
+        w4: *const f64,
+        vdaxdx: &mut std::arch::x86_64::__m256d,
+        vdaxdy: &mut std::arch::x86_64::__m256d,
+        vdaxdz: &mut std::arch::x86_64::__m256d,
+        vdaydz: &mut std::arch::x86_64::__m256d,
+        vdazdz: &mut std::arch::x86_64::__m256d,
+        daxdx_m: &mut f64,
+        daxdy_m: &mut f64,
+        daxdz_m: &mut f64,
+        daydz_m: &mut f64,
+        dazdz: &mut f64,
+    ) {
+        use std::arch::x86_64::*;
+        let mut m = 2usize;
+        if m + 3 <= m_hi {
+            // Pass A: daxdx, daxdy, dazdz (rows r4[m-2], r2[m], r0[m+2]) — 5 accumulators, 0 spills.
+            let mut s_cmm2 = _mm256_setzero_pd();
+            let mut s_cm0 = _mm256_setzero_pd();
+            let mut s_cmp2 = _mm256_setzero_pd();
+            let mut s_smm2 = _mm256_setzero_pd();
+            let mut s_smp2 = _mm256_setzero_pd();
+
+            let mut m_a = m;
+            while m_a + 3 <= m_hi {
+                let c = _mm256_loadu_pd(c_ptr.add(m_a));
+                let s = _mm256_loadu_pd(s_ptr.add(m_a));
+
+                let vmm2 = _mm256_loadu_pd(v4.add(m_a - 2));
+                let wmm2 = _mm256_loadu_pd(w4.add(m_a - 2));
+                let vm = _mm256_loadu_pd(v2.add(m_a));
+                let wm = _mm256_loadu_pd(w2.add(m_a));
+                let vmp2 = _mm256_loadu_pd(v0.add(m_a + 2));
+                let wmp2 = _mm256_loadu_pd(w0.add(m_a + 2));
+
+                s_cmm2 = _mm256_add_pd(s_cmm2, _mm256_fmadd_pd(c, vmm2, _mm256_mul_pd(s, wmm2)));
+                s_cm0 = _mm256_add_pd(s_cm0, _mm256_fmadd_pd(c, vm, _mm256_mul_pd(s, wm)));
+                s_cmp2 = _mm256_add_pd(s_cmp2, _mm256_fmadd_pd(c, vmp2, _mm256_mul_pd(s, wmp2)));
+                s_smm2 = _mm256_add_pd(s_smm2, _mm256_fmsub_pd(s, vmm2, _mm256_mul_pd(c, wmm2)));
+                s_smp2 = _mm256_add_pd(s_smp2, _mm256_fmsub_pd(c, wmp2, _mm256_mul_pd(s, vmp2)));
+
+                m_a += 4;
+            }
+
+            let vf21 = _mm256_set1_pd(f21);
+            let vf41 = _mm256_set1_pd(f41);
+            let daz_k = _mm256_mul_pd(vf21, s_cm0);
+            *vdazdz = _mm256_add_pd(*vdazdz, daz_k);
+            *vdaxdx = _mm256_add_pd(
+                *vdaxdx,
+                _mm256_fmadd_pd(
+                    vf41,
+                    s_cmm2,
+                    _mm256_fnmadd_pd(_mm256_set1_pd(2.0), daz_k, s_cmp2),
+                ),
+            );
+            *vdaxdy = _mm256_add_pd(*vdaxdy, _mm256_fmadd_pd(vf41, s_smm2, s_smp2));
+
+            // Pass B: daxdz, daydz (rows r3[m-1], r1[m+1]) — 4 accumulators, 0 spills.
+            let mut s_cmm1 = _mm256_setzero_pd();
+            let mut s_cmp1 = _mm256_setzero_pd();
+            let mut s_smm1 = _mm256_setzero_pd();
+            let mut s_smp1 = _mm256_setzero_pd();
+
+            let mut m_b = m;
+            while m_b + 3 <= m_hi {
+                let c = _mm256_loadu_pd(c_ptr.add(m_b));
+                let s = _mm256_loadu_pd(s_ptr.add(m_b));
+
+                let vmm1 = _mm256_loadu_pd(v3.add(m_b - 1));
+                let wmm1 = _mm256_loadu_pd(w3.add(m_b - 1));
+                let vmp1 = _mm256_loadu_pd(v1.add(m_b + 1));
+                let wmp1 = _mm256_loadu_pd(w1.add(m_b + 1));
+
+                s_cmm1 = _mm256_add_pd(s_cmm1, _mm256_fmadd_pd(c, vmm1, _mm256_mul_pd(s, wmm1)));
+                s_cmp1 = _mm256_add_pd(s_cmp1, _mm256_fmadd_pd(c, vmp1, _mm256_mul_pd(s, wmp1)));
+                s_smm1 = _mm256_add_pd(s_smm1, _mm256_fmsub_pd(c, wmm1, _mm256_mul_pd(s, vmm1)));
+                s_smp1 = _mm256_add_pd(s_smp1, _mm256_fmsub_pd(c, wmp1, _mm256_mul_pd(s, vmp1)));
+
+                m_b += 4;
+            }
+
+            let vf1 = _mm256_set1_pd(f1);
+            let vf31 = _mm256_set1_pd(f31);
+            *vdaxdz = _mm256_add_pd(
+                *vdaxdz,
+                _mm256_fmsub_pd(vf1, s_cmp1, _mm256_mul_pd(vf31, s_cmm1)),
+            );
+            *vdaydz = _mm256_add_pd(
+                *vdaydz,
+                _mm256_fmadd_pd(vf1, s_smp1, _mm256_mul_pd(vf31, s_smm1)),
+            );
+
+            m = m_a;
+        }
+        while m <= m_hi {
+            let cnm = *c_ptr.add(m);
+            let snm = *s_ptr.add(m);
+            let vnp2mm2 = *v4.add(m - 2);
+            let wnp2mm2 = *w4.add(m - 2);
+            let vnp2mm1 = *v3.add(m - 1);
+            let wnp2mm1 = *w3.add(m - 1);
+            let vnp2m = *v2.add(m);
+            let wnp2m = *w2.add(m);
+            let vnp2mp1 = *v1.add(m + 1);
+            let wnp2mp1 = *w1.add(m + 1);
+            let vnp2mp2 = *v0.add(m + 2);
+            let wnp2mp2 = *w0.add(m + 2);
+
+            let cm_0 = cnm.mul_add(vnp2m, snm * wnp2m);
+            let daz_term = f21 * cm_0;
+            *dazdz += daz_term;
+
+            *daxdx_m += f41.mul_add(
+                cnm.mul_add(vnp2mm2, snm * wnp2mm2),
+                2.0f64.mul_add(-daz_term, cnm.mul_add(vnp2mp2, snm * wnp2mp2)),
+            );
+            *daxdy_m += f41.mul_add(
+                -cnm.mul_add(wnp2mm2, -(snm * vnp2mm2)),
+                cnm.mul_add(wnp2mp2, -(snm * vnp2mp2)),
+            );
+            *daxdz_m += f1.mul_add(
+                cnm.mul_add(vnp2mp1, snm * wnp2mp1),
+                -(f31 * cnm.mul_add(vnp2mm1, snm * wnp2mm1)),
+            );
+            *daydz_m += f1.mul_add(
+                cnm.mul_add(wnp2mp1, -(snm * vnp2mp1)),
+                f31 * cnm.mul_add(wnp2mm1, -(snm * vnp2mm1)),
+            );
+            m += 1;
+        }
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    unsafe fn accel_avx2_fma(&self, pos: &Vector3, degree: usize, max_order: usize) -> Vector3 {
+        use std::arch::x86_64::*;
+        use std::mem::MaybeUninit;
+
+        let rsq = pos.norm_squared();
+        let scale = self.radius / rsq;
+        let xfac = pos[0] * scale;
+        let yfac = pos[1] * scale;
+        let zfac = pos[2] * scale;
+        let rfac = self.radius * scale;
+
+        let max_r = degree + 1;
+        let m_lim = |r: usize| (max_order + 1).min(max_r - r);
+
+        let mut v_ring = MaybeUninit::<AlignedRows<3>>::uninit();
+        let mut w_ring = MaybeUninit::<AlignedRows<3>>::uninit();
+        let vp = v_ring.as_mut_ptr() as *mut [f64; AVX2_RING_LEN];
+        let wp = w_ring.as_mut_ptr() as *mut [f64; AVX2_RING_LEN];
+        let row_v = |i: usize| (*vp.add(i)).as_mut_ptr();
+        let row_w = |i: usize| (*wp.add(i)).as_mut_ptr();
+
+        // Row 0 (diagonal k = 0)
+        {
+            let lim0 = m_lim(0);
+            let mut vmm = self.radius / rsq.sqrt();
+            let mut wmm = 0.0;
+            let v0 = row_v(0);
+            let w0 = row_w(0);
+            *v0 = vmm;
+            *w0 = wmm;
+            for m in 1..=lim0 {
+                let d = (2 * m - 1) as f64;
+                let vn = d * xfac.mul_add(vmm, -(yfac * wmm));
+                let wn = d * xfac.mul_add(wmm, yfac * vmm);
+                *v0.add(m) = vn;
+                *w0.add(m) = wn;
+                vmm = vn;
+                wmm = wn;
+            }
+            let pad_end = (lim0 + 4) & !3;
+            for m in (lim0 + 1)..pad_end {
+                *v0.add(m) = 0.0;
+                *w0.add(m) = 0.0;
+            }
+        }
+        // Row 1 (k = 1)
+        Self::legendre_row1_avx2(zfac, m_lim(1), row_v(0), row_w(0), row_v(1), row_w(1));
+        // Row 2 (k = 2)
+        Self::legendre_row_k_avx2(
+            2,
+            zfac,
+            rfac,
+            m_lim(2),
+            row_v(0),
+            row_w(0),
+            row_v(1),
+            row_w(1),
+            row_v(2),
+            row_w(2),
+        );
+
+        let (mut r0, mut r1, mut r2) = (0usize, 1usize, 2usize);
+        let mut ax0 = 0.0;
+        let mut ay0 = 0.0;
+        let mut az = 0.0;
+        let mut ax_m = 0.0;
+        let mut ay_m = 0.0;
+        let mut vax = _mm256_setzero_pd();
+        let mut vay = _mm256_setzero_pd();
+        let mut vaz = _mm256_setzero_pd();
+
+        let c_base = self.c_diag.as_ptr();
+        let s_base = self.s_diag.as_ptr();
+
+        for k in 0..=degree {
+            let off = *self.diag_offsets.get_unchecked(k);
+            let c_ptr = c_base.add(off);
+            let s_ptr = s_base.add(off);
+            let m_hi = max_order.min(degree - k);
+
+            let v0 = row_v(r0);
+            let w0 = row_w(r0);
+            let v1 = row_v(r1);
+            let w1 = row_w(r1);
+
+            let f1 = (k + 1) as f64;
+            let c0 = *c_ptr;
+            ax0 -= c0 * *v0.add(1);
+            ay0 -= c0 * *w0.add(1);
+            az -= f1 * c0 * *v1;
+
+            if m_hi >= 1 {
+                let f21 = ((k + 2) * (k + 1)) as f64;
+                Self::accel_m_range_avx2(
+                    1,
+                    m_hi,
+                    f1,
+                    f21,
+                    c_ptr,
+                    s_ptr,
+                    v0,
+                    w0,
+                    v1,
+                    w1,
+                    row_v(r2),
+                    row_w(r2),
+                    &mut vax,
+                    &mut vay,
+                    &mut vaz,
+                    &mut ax_m,
+                    &mut ay_m,
+                    &mut az,
+                );
+            }
+
+            if k < degree {
+                (r0, r1, r2) = (r1, r2, r0);
+                let next_r = k + 3;
+                if next_r <= max_r {
+                    Self::legendre_row_k_avx2(
+                        next_r,
+                        zfac,
+                        rfac,
+                        m_lim(next_r),
+                        row_v(r0),
+                        row_w(r0),
+                        row_v(r1),
+                        row_w(r1),
+                        row_v(r2),
+                        row_w(r2),
+                    );
+                }
+            }
+        }
+
+        ax_m += Self::hsum256_pd(vax);
+        ay_m += Self::hsum256_pd(vay);
+        az += Self::hsum256_pd(vaz);
+
+        let ax = ax0 + 0.5 * ax_m;
+        let ay = ay0 + 0.5 * ay_m;
+        numeris::vector![ax, ay, az] * self.gravity_constant / self.radius / self.radius
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    unsafe fn accel_and_partials_avx2_fma(
+        &self,
+        pos: &Vector3,
+        degree: usize,
+        max_order: usize,
+    ) -> (Vector3, Matrix3) {
+        use std::arch::x86_64::*;
+        use std::mem::MaybeUninit;
+
+        let rsq = pos.norm_squared();
+        let scale = self.radius / rsq;
+        let xfac = pos[0] * scale;
+        let yfac = pos[1] * scale;
+        let zfac = pos[2] * scale;
+        let rfac = self.radius * scale;
+
+        let max_r = degree + 2;
+        let m_lim = |r: usize| (max_order + 2).min(max_r - r);
+
+        let mut v_ring = MaybeUninit::<AlignedRows<5>>::uninit();
+        let mut w_ring = MaybeUninit::<AlignedRows<5>>::uninit();
+        let vp = v_ring.as_mut_ptr() as *mut [f64; AVX2_RING_LEN];
+        let wp = w_ring.as_mut_ptr() as *mut [f64; AVX2_RING_LEN];
+        let row_v = |i: usize| (*vp.add(i)).as_mut_ptr();
+        let row_w = |i: usize| (*wp.add(i)).as_mut_ptr();
+
+        // Row 0 (diagonal k = 0)
+        {
+            let lim0 = m_lim(0);
+            let mut vmm = self.radius / rsq.sqrt();
+            let mut wmm = 0.0;
+            let v0 = row_v(0);
+            let w0 = row_w(0);
+            *v0 = vmm;
+            *w0 = wmm;
+            for m in 1..=lim0 {
+                let d = (2 * m - 1) as f64;
+                let vn = d * xfac.mul_add(vmm, -(yfac * wmm));
+                let wn = d * xfac.mul_add(wmm, yfac * vmm);
+                *v0.add(m) = vn;
+                *w0.add(m) = wn;
+                vmm = vn;
+                wmm = wn;
+            }
+            let pad_end = (lim0 + 4) & !3;
+            for m in (lim0 + 1)..pad_end {
+                *v0.add(m) = 0.0;
+                *w0.add(m) = 0.0;
+            }
+        }
+        Self::legendre_row1_avx2(zfac, m_lim(1), row_v(0), row_w(0), row_v(1), row_w(1));
+        let prefill_max = max_r.min(4);
+        for r in 2..=prefill_max {
+            Self::legendre_row_k_avx2(
+                r,
+                zfac,
+                rfac,
+                m_lim(r),
+                row_v(r - 2),
+                row_w(r - 2),
+                row_v(r - 1),
+                row_w(r - 1),
+                row_v(r),
+                row_w(r),
+            );
+        }
+
+        let (mut r0, mut r1, mut r2, mut r3, mut r4) = (0usize, 1usize, 2usize, 3usize, 4usize);
+        let mut ax0 = 0.0;
+        let mut ay0 = 0.0;
+        let mut az = 0.0;
+        let mut ax_m = 0.0;
+        let mut ay_m = 0.0;
+        let mut vax = _mm256_setzero_pd();
+        let mut vay = _mm256_setzero_pd();
+        let mut vaz = _mm256_setzero_pd();
+
+        let mut daxdx0 = 0.0;
+        let mut daxdy0 = 0.0;
+        let mut daxdz0 = 0.0;
+        let mut daydz0 = 0.0;
+        let mut dazdz = 0.0;
+        let mut daxdx_m = 0.0;
+        let mut daxdy_m = 0.0;
+        let mut daxdz_m = 0.0;
+        let mut daydz_m = 0.0;
+        let mut vdaxdx = _mm256_setzero_pd();
+        let mut vdaxdy = _mm256_setzero_pd();
+        let mut vdaxdz = _mm256_setzero_pd();
+        let mut vdaydz = _mm256_setzero_pd();
+        let mut vdazdz = _mm256_setzero_pd();
+
+        let c_base = self.c_diag.as_ptr();
+        let s_base = self.s_diag.as_ptr();
+
+        for k in 0..=degree {
+            let off = *self.diag_offsets.get_unchecked(k);
+            let c_ptr = c_base.add(off);
+            let s_ptr = s_base.add(off);
+            let m_hi = max_order.min(degree - k);
+
+            let v0 = row_v(r0);
+            let w0 = row_w(r0);
+            let v1 = row_v(r1);
+            let w1 = row_w(r1);
+            let v2 = row_v(r2);
+            let w2 = row_w(r2);
+
+            let f1 = (k + 1) as f64;
+            let f21 = (f1 + 1.0) * f1;
+
+            // m = 0 (accel + partials)
+            let c0 = *c_ptr;
+            ax0 -= c0 * *v0.add(1);
+            ay0 -= c0 * *w0.add(1);
+            az -= f1 * c0 * *v1;
+
+            let v_np2_0 = *v2;
+            daxdx0 += c0 * f21.mul_add(-v_np2_0, *v0.add(2));
+            daxdy0 += c0 * *w0.add(2);
+            daxdz0 += f1 * c0 * *v1.add(1);
+            daydz0 += f1 * c0 * *w1.add(1);
+            dazdz += f21 * c0 * v_np2_0;
+
+            if m_hi >= 1 {
+                let f31 = (f1 + 2.0) * f21;
+                let v3 = row_v(r3);
+                let w3 = row_w(r3);
+
+                // Accel for m = 1..=m_hi
+                Self::accel_m_range_avx2(
+                    1, m_hi, f1, f21, c_ptr, s_ptr, v0, w0, v1, w1, v2, w2, &mut vax, &mut vay,
+                    &mut vaz, &mut ax_m, &mut ay_m, &mut az,
+                );
+
+                // Partials for m = 1
+                {
+                    let cnm = *c_ptr.add(1);
+                    let snm = *s_ptr.add(1);
+                    let vnp2mm1 = *v3;
+                    let wnp2mm1 = *w3;
+                    let vnp2m = *v2.add(1);
+                    let wnp2m = *w2.add(1);
+                    let vnp2mp1 = *v1.add(2);
+                    let wnp2mp1 = *w1.add(2);
+                    let vnp2mp2 = *v0.add(3);
+                    let wnp2mp2 = *w0.add(3);
+
+                    daxdx_m += f21.mul_add(
+                        -(3.0 * cnm).mul_add(vnp2m, snm * wnp2m),
+                        cnm.mul_add(vnp2mp2, snm * wnp2mp2),
+                    );
+                    daxdy_m += f21.mul_add(
+                        -cnm.mul_add(wnp2m, snm * vnp2m),
+                        cnm.mul_add(wnp2mp2, -(snm * vnp2mp2)),
+                    );
+                    daxdz_m += f1.mul_add(
+                        cnm.mul_add(vnp2mp1, snm * wnp2mp1),
+                        -(f31 * cnm.mul_add(vnp2mm1, snm * wnp2mm1)),
+                    );
+                    daydz_m += f1.mul_add(
+                        cnm.mul_add(wnp2mp1, -(snm * vnp2mp1)),
+                        f31 * cnm.mul_add(wnp2mm1, -(snm * vnp2mm1)),
+                    );
+                    dazdz += f21 * cnm.mul_add(vnp2m, snm * wnp2m);
+                }
+
+                // Partials for m = 2..=m_hi (4-wide AVX2+FMA)
+                if m_hi >= 2 {
+                    let f41 = (f1 + 3.0) * f31;
+                    Self::partials_m2_range_avx2(
+                        m_hi,
+                        f1,
+                        f21,
+                        f31,
+                        f41,
+                        c_ptr,
+                        s_ptr,
+                        v0,
+                        w0,
+                        v1,
+                        w1,
+                        v2,
+                        w2,
+                        v3,
+                        w3,
+                        row_v(r4),
+                        row_w(r4),
+                        &mut vdaxdx,
+                        &mut vdaxdy,
+                        &mut vdaxdz,
+                        &mut vdaydz,
+                        &mut vdazdz,
+                        &mut daxdx_m,
+                        &mut daxdy_m,
+                        &mut daxdz_m,
+                        &mut daydz_m,
+                        &mut dazdz,
+                    );
+                }
+            }
+
+            if k < degree {
+                (r0, r1, r2, r3, r4) = (r1, r2, r3, r4, r0);
+                let next_r = k + 5;
+                if next_r <= max_r {
+                    Self::legendre_row_k_avx2(
+                        next_r,
+                        zfac,
+                        rfac,
+                        m_lim(next_r),
+                        row_v(r2),
+                        row_w(r2),
+                        row_v(r3),
+                        row_w(r3),
+                        row_v(r4),
+                        row_w(r4),
+                    );
+                }
+            }
+        }
+
+        ax_m += Self::hsum256_pd(vax);
+        ay_m += Self::hsum256_pd(vay);
+        az += Self::hsum256_pd(vaz);
+
+        daxdx_m += Self::hsum256_pd(vdaxdx);
+        daxdy_m += Self::hsum256_pd(vdaxdy);
+        daxdz_m += Self::hsum256_pd(vdaxdz);
+        daydz_m += Self::hsum256_pd(vdaydz);
+        dazdz += Self::hsum256_pd(vdazdz);
+
+        let ax = ax0 + 0.5 * ax_m;
+        let ay = ay0 + 0.5 * ay_m;
+        let accel =
+            numeris::vector![ax, ay, az] * self.gravity_constant / self.radius / self.radius;
+
+        let daxdx = 0.5 * daxdx0 + 0.25 * daxdx_m;
+        let daxdy = 0.5 * daxdy0 + 0.25 * daxdy_m;
+        let daxdz = daxdz0 + 0.5 * daxdz_m;
+        let daydz = daydz0 + 0.5 * daydz_m;
+        let daydy = -daxdx - dazdz;
+        let partials = Matrix3::new([
+            [daxdx, daxdy, daxdz],
+            [daxdy, daydy, daydz],
+            [daxdz, daydz, dazdz],
+        ]) * self.gravity_constant
+            / self.radius.powi(3);
+
+        (accel, partials)
     }
 
     /// Load gravity-model coefficients from a file under [`datadir()`] by
@@ -1203,6 +2561,37 @@ impl Gravity {
             }
         }
 
+        let mut diag_offsets = [0usize; MAX_COEFF_DIM];
+        let mut total_diag = 0usize;
+        for (k, slot) in diag_offsets.iter_mut().enumerate().take(table_dim) {
+            *slot = total_diag;
+            total_diag += table_dim - k;
+        }
+        let mut c_diag = vec![0.0; total_diag];
+        let mut s_diag = vec![0.0; total_diag];
+        for n in 0..table_dim {
+            for m in 0..=n {
+                let idx = diag_offsets[n - m] + m;
+                c_diag[idx] = cs[(n, m)];
+                if m > 0 {
+                    s_diag[idx] = cs[(m - 1, n)];
+                }
+            }
+        }
+
+        let mut c_low = [[0.0; SMALL_DIM]; SMALL_DIM];
+        let mut s_low = [[0.0; SMALL_DIM]; SMALL_DIM];
+        let small_lim = table_dim.min(SMALL_DIM);
+        for n in 0..small_lim {
+            for m in 0..=n {
+                let k = n - m;
+                c_low[k][m] = cs[(n, m)];
+                if m > 0 {
+                    s_low[k][m] = cs[(m - 1, n)];
+                }
+            }
+        }
+
         Ok(Self {
             name,
             gravity_constant,
@@ -1212,6 +2601,11 @@ impl Gravity {
             coeffs: cs,
             divisor_table: d1,
             divisor_table2: d2,
+            c_diag,
+            s_diag,
+            diag_offsets,
+            c_low,
+            s_low,
         })
     }
 }
@@ -1853,5 +3247,341 @@ gfc 2 2 2.439383e-6 -1.400273e-6
         let accel3 = accel1 + partials * dpos;
 
         assert!((accel2 - accel3).norm() < 1.0e-4 * accel2.norm().max(accel3.norm()));
+    }
+
+    /// Textbook column-major Cunningham reference implementation (Montenbruck & Gill
+    /// Eqs. 3.28–3.33 and 7.65–7.69) reading directly from `g.coeffs`, `g.divisor_table`,
+    /// and `g.divisor_table2` with zero shared code with the sub-diagonal ring buffer,
+    /// packed `c_diag`/`s_diag`/`c_low`/`s_low` tables, or AVX2 kernels.
+    fn cunningham_reference(
+        g: &Gravity,
+        pos: &Vector3,
+        degree: usize,
+        order: usize,
+    ) -> (Vector3, Matrix3) {
+        let max_deg = g
+            .coeffs
+            .nrows()
+            .saturating_sub(1)
+            .min(MAX_GRAVITY_DEGREE as usize);
+        let n_max = degree.clamp(1, max_deg);
+        let m_max = order.min(n_max);
+        let dim = n_max + 4;
+
+        let rsq = pos.norm_squared();
+        let scale = g.radius / rsq;
+        let xfac = pos[0] * scale;
+        let yfac = pos[1] * scale;
+        let zfac = pos[2] * scale;
+        let rfac = g.radius * scale;
+
+        let mut v = vec![0.0_f64; dim * dim];
+        let mut w = vec![0.0_f64; dim * dim];
+        let idx = |n: usize, m: usize| m * dim + n;
+
+        v[idx(0, 0)] = g.radius / rsq.sqrt();
+        w[idx(0, 0)] = 0.0;
+        for m in 0..dim {
+            if m > 0 {
+                let d = g.divisor_table[(m, m)];
+                let vm1 = v[idx(m - 1, m - 1)];
+                let wm1 = w[idx(m - 1, m - 1)];
+                v[idx(m, m)] = d * (xfac * vm1 - yfac * wm1);
+                w[idx(m, m)] = d * (xfac * wm1 + yfac * vm1);
+            }
+            if m + 1 >= dim {
+                continue;
+            }
+            let d = g.divisor_table[(m + 1, m)] * zfac;
+            v[idx(m + 1, m)] = d * v[idx(m, m)];
+            w[idx(m + 1, m)] = d * w[idx(m, m)];
+            for n in (m + 2)..dim {
+                let d1 = g.divisor_table[(n, m)] * zfac;
+                let d2 = g.divisor_table2[(n, m)] * rfac;
+                v[idx(n, m)] = d1 * v[idx(n - 1, m)] - d2 * v[idx(n - 2, m)];
+                w[idx(n, m)] = d1 * w[idx(n - 1, m)] - d2 * w[idx(n - 2, m)];
+            }
+        }
+
+        let mut ax = 0.0;
+        let mut ay = 0.0;
+        let mut az = 0.0;
+        let mut daxdx = 0.0;
+        let mut daxdy = 0.0;
+        let mut daxdz = 0.0;
+        let mut daydz = 0.0;
+        let mut dazdz = 0.0;
+
+        for n in 0..=n_max {
+            let cnm = g.coeffs[(n, 0)];
+            ax -= cnm * v[idx(n + 1, 1)];
+            ay -= cnm * w[idx(n + 1, 1)];
+            az -= (n + 1) as f64 * cnm * v[idx(n + 1, 0)];
+
+            let np2 = n + 2;
+            let fnp1 = (n + 1) as f64;
+            let fnp21 = ((n + 2) * (n + 1)) as f64;
+            let vnp2m = v[idx(np2, 0)];
+            daxdx += 0.5 * cnm * (-fnp21 * vnp2m + v[idx(np2, 2)]);
+            daxdy += 0.5 * cnm * w[idx(np2, 2)];
+            daxdz += fnp1 * cnm * v[idx(np2, 1)];
+            daydz += fnp1 * cnm * w[idx(np2, 1)];
+            dazdz += fnp21 * cnm * vnp2m;
+        }
+
+        for m in 1..=m_max {
+            for n in m..=n_max {
+                let cnm = g.coeffs[(n, m)];
+                let snm = g.coeffs[(m - 1, n)];
+                let f1 = (n - m + 1) as f64;
+                let f21 = (f1 + 1.0) * f1;
+                let f31 = (f1 + 2.0) * f21;
+
+                ax += 0.5
+                    * (f21 * (cnm * v[idx(n + 1, m - 1)] + snm * w[idx(n + 1, m - 1)])
+                        - (cnm * v[idx(n + 1, m + 1)] + snm * w[idx(n + 1, m + 1)]));
+                ay += 0.5
+                    * (f21 * (-cnm * w[idx(n + 1, m - 1)] + snm * v[idx(n + 1, m - 1)])
+                        + (-cnm * w[idx(n + 1, m + 1)] + snm * v[idx(n + 1, m + 1)]));
+                az -= f1 * (cnm * v[idx(n + 1, m)] + snm * w[idx(n + 1, m)]);
+
+                let np2 = n + 2;
+                let vnp2mm1 = v[idx(np2, m - 1)];
+                let wnp2mm1 = w[idx(np2, m - 1)];
+                let vnp2m = v[idx(np2, m)];
+                let wnp2m = w[idx(np2, m)];
+                let vnp2mp1 = v[idx(np2, m + 1)];
+                let wnp2mp1 = w[idx(np2, m + 1)];
+                let vnp2mp2 = v[idx(np2, m + 2)];
+                let wnp2mp2 = w[idx(np2, m + 2)];
+
+                if m == 1 {
+                    daxdx += 0.25
+                        * (f21 * -(3.0 * cnm * vnp2m + snm * wnp2m)
+                            + (cnm * vnp2mp2 + snm * wnp2mp2));
+                    daxdy += 0.25
+                        * (f21 * -(cnm * wnp2m + snm * vnp2m) + (cnm * wnp2mp2 - snm * vnp2mp2));
+                } else {
+                    let f41 = (f1 + 3.0) * f31;
+                    let vnp2mm2 = v[idx(np2, m - 2)];
+                    let wnp2mm2 = w[idx(np2, m - 2)];
+                    daxdx += 0.25
+                        * (f41 * (cnm * vnp2mm2 + snm * wnp2mm2)
+                            - 2.0 * f21 * (cnm * vnp2m + snm * wnp2m)
+                            + (cnm * vnp2mp2 + snm * wnp2mp2));
+                    daxdy += 0.25
+                        * (f41 * -(cnm * wnp2mm2 - snm * vnp2mm2)
+                            + (cnm * wnp2mp2 - snm * vnp2mp2));
+                }
+                daxdz += 0.5
+                    * (f1 * (cnm * vnp2mp1 + snm * wnp2mp1)
+                        - f31 * (cnm * vnp2mm1 + snm * wnp2mm1));
+                daydz += 0.5
+                    * (f1 * (cnm * wnp2mp1 - snm * vnp2mp1)
+                        + f31 * (cnm * wnp2mm1 - snm * vnp2mm1));
+                dazdz += f21 * (cnm * vnp2m + snm * wnp2m);
+            }
+        }
+
+        let accel = numeris::vector![ax, ay, az] * g.gravity_constant / g.radius / g.radius;
+        let daydy = -daxdx - dazdz;
+        let partials = Matrix3::new([
+            [daxdx, daxdy, daxdz],
+            [daxdy, daydy, daydz],
+            [daxdz, daydz, dazdz],
+        ]) * g.gravity_constant
+            / g.radius.powi(3);
+        (accel, partials)
+    }
+
+    fn matrix3_rel_err(a: &Matrix3, b: &Matrix3) -> f64 {
+        let mut num = 0.0_f64;
+        let mut den = 0.0_f64;
+        for (&x, &y) in a.as_slice().iter().zip(b.as_slice().iter()) {
+            num += (x - y) * (x - y);
+            den += y * y;
+        }
+        (num / den.max(1e-300)).sqrt()
+    }
+
+    #[test]
+    fn parity_against_cunningham_reference_across_regimes_and_degrees() {
+        let positions = [
+            // North and South poles (x = y = 0; W vanishes)
+            ("north_pole", numeris::vector![0.0, 0.0, 6800.0e3]),
+            ("south_pole", numeris::vector![0.0, 0.0, -6800.0e3]),
+            // Near-pole
+            (
+                "near_pole",
+                ITRFCoord::from_geodetic_deg(89.95, 42.0, 450.0e3).itrf,
+            ),
+            // Equator (z = 0) at 0°, 90°, -135°
+            ("equator_x", numeris::vector![6778.0e3, 0.0, 0.0]),
+            ("equator_y", numeris::vector![0.0, 6778.0e3, 0.0]),
+            ("equator_diag", numeris::vector![-4800.0e3, -4800.0e3, 0.0]),
+            // General LEO, MEO (GPS), GEO, HEO
+            (
+                "leo",
+                ITRFCoord::from_geodetic_deg(35.0, -100.0, 400.0e3).itrf,
+            ),
+            (
+                "meo",
+                ITRFCoord::from_geodetic_deg(-48.0, 127.0, 20200.0e3).itrf,
+            ),
+            (
+                "geo",
+                numeris::vector![42164.0e3 * 0.985, 42164.0e3 * 0.174, 15.0e3],
+            ),
+            ("heo", numeris::vector![-25000.0e3, 41000.0e3, -32000.0e3]),
+        ];
+
+        // Covers every small specialization (1..=6), the AVX2 dispatch threshold (6 -> 7),
+        // SIMD tail lengths 0/1/2/3, zonal-only (order=0), m=1-only (order=1), m=2, and full deg 70.
+        let deg_ord_cases = [
+            (1, 0),
+            (1, 1),
+            (2, 2),
+            (3, 1),
+            (4, 0),
+            (4, 2),
+            (4, 4),
+            (5, 5),
+            (6, 3),
+            (6, 6),
+            (7, 7),
+            (8, 8),
+            (12, 5),
+            (16, 16),
+            (20, 10),
+            (20, 20),
+            (40, 40),
+            (70, 0),
+            (70, 1),
+            (70, 2),
+            (70, 5),
+            (70, 6),
+            (70, 30),
+            (70, 70),
+        ];
+
+        for g in [egm2008(), egm96(), jgm3(), jgm2()] {
+            for &(label, pos) in &positions {
+                for &(deg, ord) in &deg_ord_cases {
+                    let (ref_a, ref_p) = cunningham_reference(g, &pos, deg, ord);
+
+                    let a = g.accel(&pos, deg, ord);
+                    let (ap, p) = g.accel_and_partials(&pos, deg, ord);
+
+                    // Portable scalar path checked directly alongside dispatched path.
+                    let a_scalar = g.accel_scalar_dispatch(&pos, deg, ord);
+                    let (ap_scalar, p_scalar) =
+                        g.accel_and_partials_scalar_dispatch(&pos, deg, ord);
+
+                    let rel_a = (a - ref_a).norm() / ref_a.norm();
+                    let rel_ap = (ap - ref_a).norm() / ref_a.norm();
+                    let rel_p = matrix3_rel_err(&p, &ref_p);
+                    let rel_as = (a_scalar - ref_a).norm() / ref_a.norm();
+                    let rel_aps = (ap_scalar - ref_a).norm() / ref_a.norm();
+                    let rel_ps = matrix3_rel_err(&p_scalar, &ref_p);
+
+                    assert!(
+                        rel_a < 1.0e-13,
+                        "{} {label} ({deg},{ord}) accel rel err {rel_a:e}",
+                        g.name
+                    );
+                    assert!(
+                        rel_ap < 1.0e-13,
+                        "{} {label} ({deg},{ord}) accel_and_partials.accel rel err {rel_ap:e}",
+                        g.name
+                    );
+                    assert!(
+                        rel_p < 1.0e-13,
+                        "{} {label} ({deg},{ord}) partials rel err {rel_p:e}",
+                        g.name
+                    );
+                    assert!(
+                        rel_as < 1.0e-13 && rel_aps < 1.0e-13 && rel_ps < 1.0e-13,
+                        "{} {label} ({deg},{ord}) scalar path rel err ({rel_as:e}, {rel_aps:e}, {rel_ps:e})",
+                        g.name
+                    );
+
+                    // Gravity gradient tensor must be symmetric and traceless (Laplace equation).
+                    let sym_err = matrix3_rel_err(&p, &p.transpose());
+                    assert!(
+                        sym_err < 1.0e-14,
+                        "{} {label} ({deg},{ord}) partials symmetry err {sym_err:e}",
+                        g.name
+                    );
+                    let trace = (p[(0, 0)] + p[(1, 1)] + p[(2, 2)]).abs();
+                    let p_scale = p.as_slice().iter().map(|v| v * v).sum::<f64>().sqrt();
+                    assert!(
+                        trace / p_scale < 1.0e-14,
+                        "{} {label} ({deg},{ord}) Laplacian trace/norm = {:e}",
+                        g.name,
+                        trace / p_scale
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn partials_match_central_differences_high_degree() {
+        let g = egm2008();
+        let pts = [
+            ITRFCoord::from_geodetic_deg(35.0, -100.0, 400.0e3).itrf,
+            ITRFCoord::from_geodetic_deg(-60.0, 45.0, 800.0e3).itrf,
+            numeris::vector![0.0, 0.0, 6900.0e3],
+            numeris::vector![6778.0e3, 0.0, 0.0],
+        ];
+        let h = 1.0; // 1 meter central difference
+        for pos in &pts {
+            for &(deg, ord) in &[(4, 4), (16, 16), (40, 40), (70, 70), (70, 30)] {
+                let (_a, p) = g.accel_and_partials(pos, deg, ord);
+                let mut fd = Matrix3::zeros();
+                for col in 0..3 {
+                    let mut pp = *pos;
+                    pp[col] += h;
+                    let mut pm = *pos;
+                    pm[col] -= h;
+                    let da = (g.accel(&pp, deg, ord) - g.accel(&pm, deg, ord)) / (2.0 * h);
+                    for row in 0..3 {
+                        fd[(row, col)] = da[row];
+                    }
+                }
+                let rel = matrix3_rel_err(&p, &fd);
+                assert!(
+                    rel < 1.0e-7,
+                    "central-diff partials mismatch at ({deg},{ord}): rel={rel:e}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn edge_clamping_degree_zero_above_max_and_order_above_degree() {
+        let g = egm2008();
+        let pos = ITRFCoord::from_geodetic_deg(28.5, -80.6, 500.0e3).itrf;
+
+        // degree 0 clamps to 1
+        assert_eq!(g.accel(&pos, 0, 0), g.accel(&pos, 1, 0));
+        assert_eq!(
+            g.accel_and_partials(&pos, 0, 0),
+            g.accel_and_partials(&pos, 1, 0)
+        );
+        // degree above MAX_GRAVITY_DEGREE clamps to 70
+        assert_eq!(g.accel(&pos, 120, 120), g.accel(&pos, 70, 70));
+        assert_eq!(
+            g.accel_and_partials(&pos, 120, 120),
+            g.accel_and_partials(&pos, 70, 70)
+        );
+        // order above degree clamps to degree
+        for deg in [1, 4, 6, 16, 40] {
+            assert_eq!(g.accel(&pos, deg, deg + 10), g.accel(&pos, deg, deg));
+            assert_eq!(
+                g.accel_and_partials(&pos, deg, deg + 10),
+                g.accel_and_partials(&pos, deg, deg)
+            );
+        }
     }
 }
