@@ -208,11 +208,9 @@ pub mod mathtypes;
 
 /// Universal constants
 pub mod consts;
-/// Earth orientation parameters (polar motion, delta-UT1, length of day)
 pub mod earth_orientation_params;
 /// Zonal gravity model for Earth gravity
 pub mod earthgravity;
-/// Conversion between coordinate frames
 pub mod frametransform;
 /// International Terrestrial Reference Frame coordinates &
 /// transformations to Geodetic, East-North-Up, North-East-Down

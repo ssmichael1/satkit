@@ -10,14 +10,12 @@ mod drag;
 mod point_gravity;
 /// General-relativistic corrections (Schwarzschild post-Newtonian term)
 pub mod relativity;
-/// Empirical CODE Orbit Model (ECOM) solar radiation pressure
 pub mod srp;
 /// Thrust models for continuous maneuvers
 pub mod thrust;
 /// IERS 2010 solid Earth tide perturbations
 pub mod tides;
 
-/// ODE integrators specific to orbit propagation
 pub mod ode;
 
 pub use error::{Error, Result};
