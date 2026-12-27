@@ -26,18 +26,18 @@ A unit that differs from this table is named in the function's own documentation
     - a `numpy.datetime64` is read as UTC.
 - satkit has no time-zone support of its own.
 
-See the [Time Systems](../tutorials/time-systems.ipynb) tutorial and the [`time` reference](../api/time.md).
+See the [Time Systems](../tutorials/time-systems.py) tutorial and the [`time` reference](../api/time.md).
 
 ## Frames
 
 - `sgp4()` returns states in **TEME**. Rotate them before comparing with anything in GCRF or ITRF.
 - `propagate()` and `satstate` work in **GCRF**, the default inertial frame.
 - `itrfcoord` is a position in the Earth-fixed **ITRF**. Its latitude is geodetic and its altitude is the height above the WGS-84 ellipsoid.
-- `ITRF` means whichever ITRF realization (ITRF2014, ITRF2020, …) your inputs are in. satkit applies no transformation between realizations and does not model plate motion; the realizations differ by a few centimeters at most. See [Coordinate Frames](../tutorials/coordinate-frames.ipynb).
+- `ITRF` means whichever ITRF realization (ITRF2014, ITRF2020, …) your inputs are in. satkit applies no transformation between realizations and does not model plate motion; the realizations differ by a few centimeters at most. See [Coordinate Frames](../tutorials/coordinate-frames.py).
 - Frame transforms rotate only; they do not shift the origin. `ICRF` has the axes of `GCRF`.
 - The satellite-local frames are `RTN` (also named `RSW` and `RIC`), `NTW` and `LVLH`. Functions that take a maneuver or an uncertainty in one of them require the frame to be named; there is no default. See [Maneuver Coordinate Frames](../guide/maneuver_frames.md).
 
-The [`frame` reference](../api/frame.md) lists every frame and the [Coordinate Frames](../tutorials/coordinate-frames.ipynb) tutorial explains them.
+The [`frame` reference](../api/frame.md) lists every frame and the [Coordinate Frames](../tutorials/coordinate-frames.py) tutorial explains them.
 
 ## Rotations
 
@@ -46,7 +46,7 @@ The [`frame` reference](../api/frame.md) lists every frame and the [Coordinate F
 - `q1 * q2` applies `q2` first, then `q1`.
 - A function named `qA2B` returns the rotation that takes a vector expressed in frame A to frame B: `sk.frametransform.qitrf2gcrf(t) * r_itrf` is the GCRF vector. `sk.frametransform.rotation(from_frame=..., to_frame=..., time=...)` does the same for any pair of frames.
 
-See the [Quaternions](../tutorials/quaternion-rotations.ipynb) tutorial.
+See the [Quaternions](../tutorials/quaternion-rotations.py) tutorial.
 
 ## States and arrays
 
@@ -72,7 +72,7 @@ See the [Force Model](../guide/forces.md) page.
 
 ## Sun, Moon and planets
 
-`satkit.sun`, `satkit.moon` and `satkit.planets` are analytic low-precision models that need no data file. `satkit.jplephem` reads the JPL ephemeris, which is what the numerical propagator uses. See the [Planetary Ephemerides](../tutorials/planetary-ephemerides.ipynb) tutorial.
+`satkit.sun`, `satkit.moon` and `satkit.planets` are analytic low-precision models that need no data file. `satkit.jplephem` reads the JPL ephemeris, which is what the numerical propagator uses. See the [Planetary Ephemerides](../tutorials/planetary-ephemerides.py) tutorial.
 
 ## Data files
 

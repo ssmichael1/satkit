@@ -2,7 +2,7 @@
 
 Background on the models and algorithms in `satkit`: what each one computes, the conventions it follows, its limits, and the sources it is taken from. These pages explain; the [Tutorials](../tutorials/index.md) show the same things at work, and the [API Reference](../api/index.md) documents each function.
 
-Time scales, coordinate frames and quaternions are explained in their tutorials ([Time Systems](../tutorials/time-systems.ipynb), [Coordinate Frames](../tutorials/coordinate-frames.ipynb), [Quaternions](../tutorials/quaternion-rotations.ipynb)), and the package-wide units and defaults are in [Units and Conventions](../getting-started/conventions.md).
+Time scales, coordinate frames and quaternions are explained in their tutorials ([Time Systems](../tutorials/time-systems.py), [Coordinate Frames](../tutorials/coordinate-frames.py), [Quaternions](../tutorials/quaternion-rotations.py)), and the package-wide units and defaults are in [Units and Conventions](../getting-started/conventions.md).
 
 ## Orbits and elements
 

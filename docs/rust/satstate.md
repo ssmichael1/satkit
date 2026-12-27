@@ -42,6 +42,6 @@ The in-track uncertainty grows fastest: an error in the radial position or the i
 ## See also
 
 - [State Vectors, STM & Covariance](../guide/satstate.md) and [Maneuver Coordinate Frames](../guide/maneuver_frames.md).
-- [Orbit Maneuvers](../tutorials/orbit-maneuvers.ipynb) and [Covariance Propagation](../tutorials/covariance-propagation.ipynb) tutorials.
+- [Orbit Maneuvers](../tutorials/orbit-maneuvers.py) and [Covariance Propagation](../tutorials/covariance-propagation.py) tutorials.
 - [Numerical Propagation](propagation.md) for the settings and the free `propagate` function, and [Orbit Ephemeris Messages](oem.md) for exchanging the result.
 - [`SatState`](https://docs.rs/satkit/latest/satkit/orbitprop/struct.SatState.html) and [`ImpulsiveManeuver`](https://docs.rs/satkit/latest/satkit/orbitprop/struct.ImpulsiveManeuver.html) on docs.rs.

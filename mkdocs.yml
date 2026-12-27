@@ -99,10 +99,12 @@ plugins:
             show_root_full_path: false
             heading_level: 2
   - mkdocs-jupyter:
-      # Notebooks only: the plugin's default also converts *.py, which ran
-      # docs/examples/gen_plots.py (a build script, not a page) as a
+      # The tutorials are Jupytext percent-format scripts (`# %%` cells),
+      # which cannot hold outputs: the build executes them. Only the
+      # tutorials directory: the plugin's default converts every *.py, which
+      # ran docs/examples/gen_plots.py (a build script, not a page) as a
       # notebook, where `__file__` is undefined.
-      include: ["*.ipynb"]
+      include: ["tutorials/*.py", "tutorials/*.ipynb"]
       execute: true
       # mkdocs-jupyter defaults to True, which publishes a raising notebook
       # with its traceback and lets the build pass. Fail the build instead
@@ -113,8 +115,9 @@ plugins:
       include_requirejs: false
       execute_ignore:
         - "tutorials/.ipynb_checkpoints/*"
-        # Downloads a month of IGS SP3 files and runs several fits; committed
-        # with stored outputs instead of executing at build time.
+        # Downloads a month of IGS SP3 files and runs several fits; kept as
+        # an .ipynb, committed with stored outputs instead of executing at
+        # build time.
         - "tutorials/ecom-solar-radiation-pressure.ipynb"
 
   # The tutorial notebooks were renamed from titles with spaces
@@ -123,29 +126,29 @@ plugins:
   # <old name>/index.html.
   - redirects:
       redirect_maps:
-        "tutorials/Time Systems.md": tutorials/time-systems.ipynb
-        "tutorials/Quaternions.md": tutorials/quaternion-rotations.ipynb
-        "tutorials/Coordinate Frames.md": tutorials/coordinate-frames.ipynb
-        "tutorials/Geodetic Coordinates.md": tutorials/geodetic-coordinates.ipynb
-        "tutorials/Keplerian Elements.md": tutorials/keplerian-elements.ipynb
-        "tutorials/Two-Line Element Set.md": tutorials/two-line-element-set.ipynb
-        "tutorials/Orbital Mean-Element Message.md": tutorials/orbital-mean-element-message.ipynb
-        "tutorials/TLE Fitting.md": tutorials/tle-fitting.ipynb
-        "tutorials/SGP4 vs Numerical Propagation.md": tutorials/sgp4-vs-numerical-propagation.ipynb
-        "tutorials/GPS Example.md": tutorials/gps-example.ipynb
+        "tutorials/Time Systems.md": tutorials/time-systems.py
+        "tutorials/Quaternions.md": tutorials/quaternion-rotations.py
+        "tutorials/Coordinate Frames.md": tutorials/coordinate-frames.py
+        "tutorials/Geodetic Coordinates.md": tutorials/geodetic-coordinates.py
+        "tutorials/Keplerian Elements.md": tutorials/keplerian-elements.py
+        "tutorials/Two-Line Element Set.md": tutorials/two-line-element-set.py
+        "tutorials/Orbital Mean-Element Message.md": tutorials/orbital-mean-element-message.py
+        "tutorials/TLE Fitting.md": tutorials/tle-fitting.py
+        "tutorials/SGP4 vs Numerical Propagation.md": tutorials/sgp4-vs-numerical-propagation.py
+        "tutorials/GPS Example.md": tutorials/gps-example.py
         "tutorials/ECOM Solar Radiation Pressure.md": tutorials/ecom-solar-radiation-pressure.ipynb
-        "tutorials/Orbit Maneuvers.md": tutorials/orbit-maneuvers.ipynb
-        "tutorials/User-Defined Forces.md": tutorials/user-defined-forces.ipynb
-        "tutorials/Orbit Ephemeris Message.md": tutorials/orbit-ephemeris-message.ipynb
-        "tutorials/Covariance Propagation.md": tutorials/covariance-propagation.ipynb
+        "tutorials/Orbit Maneuvers.md": tutorials/orbit-maneuvers.py
+        "tutorials/User-Defined Forces.md": tutorials/user-defined-forces.py
+        "tutorials/Orbit Ephemeris Message.md": tutorials/orbit-ephemeris-message.py
+        "tutorials/Covariance Propagation.md": tutorials/covariance-propagation.py
         "tutorials/Plots.md": tutorials/index.md
-        "tutorials/Satellite Ground Contacts.md": tutorials/satellite-ground-contacts.ipynb
-        "tutorials/Solar Eclipse Predictions.md": tutorials/solar-eclipse-predictions.ipynb
-        "tutorials/riseset.md": tutorials/sun-moon-rise-set.ipynb
-        "tutorials/Optical Observations of Satellites.md": tutorials/optical-observations-of-satellites.ipynb
-        "tutorials/Lambert Targeting.md": tutorials/lambert-targeting.ipynb
-        "tutorials/Planetary Ephemerides.md": tutorials/planetary-ephemerides.ipynb
-        "tutorials/Atmospheric Density.md": tutorials/atmospheric-density.ipynb
+        "tutorials/Satellite Ground Contacts.md": tutorials/satellite-ground-contacts.py
+        "tutorials/Solar Eclipse Predictions.md": tutorials/solar-eclipse-predictions.py
+        "tutorials/riseset.md": tutorials/sun-moon-rise-set.py
+        "tutorials/Optical Observations of Satellites.md": tutorials/optical-observations-of-satellites.py
+        "tutorials/Lambert Targeting.md": tutorials/lambert-targeting.py
+        "tutorials/Planetary Ephemerides.md": tutorials/planetary-ephemerides.py
+        "tutorials/Atmospheric Density.md": tutorials/atmospheric-density.py
 
 nav:
   - Home: index.md
@@ -161,32 +164,32 @@ nav:
   - Tutorials:
       - tutorials/index.md
       - Foundations:
-          - Time Systems: tutorials/time-systems.ipynb
-          - Quaternions: tutorials/quaternion-rotations.ipynb
-          - Coordinate Frames: tutorials/coordinate-frames.ipynb
-          - Geodetic Coordinates: tutorials/geodetic-coordinates.ipynb
-          - Keplerian Elements: tutorials/keplerian-elements.ipynb
+          - Time Systems: tutorials/time-systems.py
+          - Quaternions: tutorials/quaternion-rotations.py
+          - Coordinate Frames: tutorials/coordinate-frames.py
+          - Geodetic Coordinates: tutorials/geodetic-coordinates.py
+          - Keplerian Elements: tutorials/keplerian-elements.py
       - SGP4 Propagation:
-          - Two-Line Element Set: tutorials/two-line-element-set.ipynb
-          - Orbital Mean-Element Message: tutorials/orbital-mean-element-message.ipynb
-          - TLE Fitting: tutorials/tle-fitting.ipynb
-          - SGP4 vs Numerical Propagation: tutorials/sgp4-vs-numerical-propagation.ipynb
+          - Two-Line Element Set: tutorials/two-line-element-set.py
+          - Orbital Mean-Element Message: tutorials/orbital-mean-element-message.py
+          - TLE Fitting: tutorials/tle-fitting.py
+          - SGP4 vs Numerical Propagation: tutorials/sgp4-vs-numerical-propagation.py
       - Numerical Propagation:
-          - GPS Example: tutorials/gps-example.ipynb
+          - GPS Example: tutorials/gps-example.py
           - ECOM Solar Radiation Pressure: tutorials/ecom-solar-radiation-pressure.ipynb
-          - Orbit Maneuvers: tutorials/orbit-maneuvers.ipynb
-          - User-Defined Forces: tutorials/user-defined-forces.ipynb
-          - Orbit Ephemeris Message: tutorials/orbit-ephemeris-message.ipynb
-          - Covariance Propagation: tutorials/covariance-propagation.ipynb
+          - Orbit Maneuvers: tutorials/orbit-maneuvers.py
+          - User-Defined Forces: tutorials/user-defined-forces.py
+          - Orbit Ephemeris Message: tutorials/orbit-ephemeris-message.py
+          - Covariance Propagation: tutorials/covariance-propagation.py
       - Applications:
-          - Satellite Ground Contacts: tutorials/satellite-ground-contacts.ipynb
-          - Solar Eclipse Predictions: tutorials/solar-eclipse-predictions.ipynb
-          - Sun & Moon Rise/Set: tutorials/sun-moon-rise-set.ipynb
-          - Optical Observations: tutorials/optical-observations-of-satellites.ipynb
+          - Satellite Ground Contacts: tutorials/satellite-ground-contacts.py
+          - Solar Eclipse Predictions: tutorials/solar-eclipse-predictions.py
+          - Sun & Moon Rise/Set: tutorials/sun-moon-rise-set.py
+          - Optical Observations: tutorials/optical-observations-of-satellites.py
       - Mission Design and Environment:
-          - Lambert Targeting: tutorials/lambert-targeting.ipynb
-          - Planetary Ephemerides: tutorials/planetary-ephemerides.ipynb
-          - Atmospheric Density: tutorials/atmospheric-density.ipynb
+          - Lambert Targeting: tutorials/lambert-targeting.py
+          - Planetary Ephemerides: tutorials/planetary-ephemerides.py
+          - Atmospheric Density: tutorials/atmospheric-density.py
   - Concepts:
       - guide/index.md
       - Orbits and Elements:

@@ -32,5 +32,5 @@ transfer: a = 9482.4 km, e = 0.2719, perigee alt = 526.3 km, arrival miss = 1.86
 
 ## See also
 
-- [Keplerian Elements](../guide/kepler.md) and [Lambert's Problem](../guide/lambert.md), with the [Keplerian Elements](../tutorials/keplerian-elements.ipynb) and [Lambert Targeting](../tutorials/lambert-targeting.ipynb) tutorials.
+- [Keplerian Elements](../guide/kepler.md) and [Lambert's Problem](../guide/lambert.md), with the [Keplerian Elements](../tutorials/keplerian-elements.py) and [Lambert Targeting](../tutorials/lambert-targeting.py) tutorials.
 - [`kepler`](https://docs.rs/satkit/latest/satkit/kepler/) and [`lambert`](https://docs.rs/satkit/latest/satkit/lambert/) on docs.rs.

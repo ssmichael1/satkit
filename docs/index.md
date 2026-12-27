@@ -41,12 +41,12 @@ The [Quick Start](getting-started/quickstart.md) continues from here to a ground
 
 ## Features
 
-- **Coordinate frames** — the full IERS 2010 reduction (IAU 2006/2000A) between ITRF, GCRF, TEME, CIRS, TIRS and geodetic coordinates, with Earth orientation parameters, plus ENU / NED and geodesic distance: [Coordinate Frames](tutorials/coordinate-frames.ipynb)
+- **Coordinate frames** — the full IERS 2010 reduction (IAU 2006/2000A) between ITRF, GCRF, TEME, CIRS, TIRS and geodetic coordinates, with Earth orientation parameters, plus ENU / NED and geodesic distance: [Coordinate Frames](tutorials/coordinate-frames.py)
 - **Numerical propagation** — adaptive Runge-Kutta, RODAS4 and Gauss-Jackson 8 integrators with dense output and the state transition matrix: [ODE Integrators](guide/integrators.md), [State Vectors, STM & Covariance](guide/satstate.md)
 - **Force models** — EGM2008 / EGM96 / JGM gravity to degree 70 with solid tides, Sun and Moon from JPL DE440, NRLMSISE-00 drag with automatic space weather, solar radiation pressure and relativity: [Force Model](guide/forces.md), validated against [GMAT](guide/gmat_validation.md)
 - **SGP4, Kepler and Lambert** — TLE / OMM propagation and TLE fitting, two-body propagation, multi-revolution Lambert targeting: [TLEs, SGP4 & OMMs](guide/tle.md), [Keplerian Elements](guide/kepler.md), [Lambert's Problem](guide/lambert.md)
-- **Time systems** — UTC, TAI, TT, TDB, UT1 and GPS with full leap-second handling: [Time Systems](tutorials/time-systems.ipynb)
-- **Solar system** — JPL DE440/441 ephemerides, fast analytic Sun / Moon models, sunrise / sunset and Moon phase: [Planetary Ephemerides](tutorials/planetary-ephemerides.ipynb)
+- **Time systems** — UTC, TAI, TT, TDB, UT1 and GPS with full leap-second handling: [Time Systems](tutorials/time-systems.py)
+- **Solar system** — JPL DE440/441 ephemerides, fast analytic Sun / Moon models, sunrise / sunset and Moon phase: [Planetary Ephemerides](tutorials/planetary-ephemerides.py)
 
 ## Quick Links
 

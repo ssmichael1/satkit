@@ -102,7 +102,7 @@ print(f"Departure velocity: {v1} m/s")
 print(f"Arrival velocity:   {v2} m/s")
 ```
 
-The [Lambert Targeting](../tutorials/lambert-targeting.ipynb) tutorial works through transfers between circular orbits, a pork-chop plot and an Earth-to-Mars example, and [Orbit Maneuvers](../tutorials/orbit-maneuvers.ipynb) applies a Lambert solution as a pair of impulsive burns. The arguments are documented in the [API reference](../api/lambert.md).
+The [Lambert Targeting](../tutorials/lambert-targeting.py) tutorial works through transfers between circular orbits, a pork-chop plot and an Earth-to-Mars example, and [Orbit Maneuvers](../tutorials/orbit-maneuvers.py) applies a Lambert solution as a pair of impulsive burns. The arguments are documented in the [API reference](../api/lambert.md).
 
 ### Return Value
 

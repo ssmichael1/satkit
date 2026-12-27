@@ -1,7 +1,8 @@
 """Run the Python examples in the documentation and in the docstrings.
 
-Sources (the notebooks under docs/tutorials/ are not covered: mkdocs-jupyter
-already executes them during the docs build):
+Sources (the tutorials under docs/tutorials/, percent-format scripts and one
+notebook, are not covered: mkdocs-jupyter already executes them during the
+docs build):
 
 * every fenced ```python block in docs/**/*.md and README.md, including the
   ones inside MkDocs Material tabs (``=== "Python"``); other languages, Rust
