@@ -381,7 +381,9 @@ impl Gravity {
         pos: &Vector3,
         max_order: usize,
     ) -> Vector3 {
-        if max_order == DEG {
+        if DEG == 2 && max_order == 0 {
+            self.accel_small_core::<DEG, ROWS>(pos, 0)
+        } else if max_order == DEG {
             self.accel_small_core::<DEG, ROWS>(pos, DEG)
         } else {
             self.accel_small_core::<DEG, ROWS>(pos, max_order)
@@ -394,7 +396,9 @@ impl Gravity {
         pos: &Vector3,
         max_order: usize,
     ) -> (Vector3, Matrix3) {
-        if max_order == DEG {
+        if DEG == 2 && max_order == 0 {
+            self.accel_and_partials_small_core::<DEG, ROWS>(pos, 0)
+        } else if max_order == DEG {
             self.accel_and_partials_small_core::<DEG, ROWS>(pos, DEG)
         } else {
             self.accel_and_partials_small_core::<DEG, ROWS>(pos, max_order)

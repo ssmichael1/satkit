@@ -470,6 +470,7 @@ pub struct Gravity {
     pub name: String,
     pub gravity_constant: f64,
     pub radius: f64,
+    /// Degree declared in the file header. Evaluation is capped at [`MAX_GRAVITY_DEGREE`].
     pub max_degree: usize,
     /// Permanent-tide convention of the coefficients, from the file's
     /// `tide_system` header or classified from C̄20 (see [`TideSystem`]).
@@ -491,12 +492,12 @@ pub struct Gravity {
     s_low: [[f64; SMALL_DIM]; SMALL_DIM],
 }
 
-/// Largest degree handled by the small fixed-size specialization (`c_low`/`s_low`).
+// Largest degree handled by the small fixed-size specialization.
 // The general scalar ring has noticeable setup cost for intermediate
 // degrees on Apple Silicon. Keep the AVX2 crossover unchanged.
-#[cfg(target_arch = "aarch64")]
+#[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
 const SMALL_MAX_DEG: usize = 12;
-#[cfg(not(target_arch = "aarch64"))]
+#[cfg(not(all(target_arch = "aarch64", target_vendor = "apple")))]
 const SMALL_MAX_DEG: usize = 6;
 const SMALL_DIM: usize = SMALL_MAX_DEG + 1;
 
@@ -604,17 +605,17 @@ impl Gravity {
             4 => self.accel_fixed::<4, 6>(pos, max_order),
             5 => self.accel_fixed::<5, 7>(pos, max_order),
             6 => self.accel_fixed::<6, 8>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             7 => self.accel_fixed::<7, 9>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             8 => self.accel_fixed::<8, 10>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             9 => self.accel_fixed::<9, 11>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             10 => self.accel_fixed::<10, 12>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             11 => self.accel_fixed::<11, 13>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             12 => self.accel_fixed::<12, 14>(pos, max_order),
             _ if max_order <= 5 => self.accel_scalar::<8>(pos, degree, max_order),
             _ => self.accel_scalar::<MAX_COEFF_DIM>(pos, degree, max_order),
@@ -635,17 +636,17 @@ impl Gravity {
             4 => self.accel_and_partials_fixed::<4, 7>(pos, max_order),
             5 => self.accel_and_partials_fixed::<5, 8>(pos, max_order),
             6 => self.accel_and_partials_fixed::<6, 9>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             7 => self.accel_and_partials_fixed::<7, 10>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             8 => self.accel_and_partials_fixed::<8, 11>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             9 => self.accel_and_partials_fixed::<9, 12>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             10 => self.accel_and_partials_fixed::<10, 13>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             11 => self.accel_and_partials_fixed::<11, 14>(pos, max_order),
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             12 => self.accel_and_partials_fixed::<12, 15>(pos, max_order),
             _ if max_order <= 5 => self.accel_and_partials_scalar::<8>(pos, degree, max_order),
             _ => self.accel_and_partials_scalar::<MAX_COEFF_DIM>(pos, degree, max_order),

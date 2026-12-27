@@ -810,11 +810,12 @@ fn parity_against_cunningham_reference_across_regimes_and_degrees() {
         ("heo", numeris::vector![-25000.0e3, 41000.0e3, -32000.0e3]),
     ];
 
-    // Covers every small specialization (through 12 on AArch64), the AVX2 dispatch threshold (6 -> 7),
+    // Covers every small specialization (through 12 on Apple Silicon), the AVX2 dispatch threshold (6 -> 7),
     // SIMD tail lengths 0/1/2/3, zonal-only (order=0), m=1-only (order=1), m=2, and full deg 70.
     let deg_ord_cases = [
         (1, 0),
         (1, 1),
+        (2, 0),
         (2, 2),
         (3, 1),
         (4, 0),
