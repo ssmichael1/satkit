@@ -1,7 +1,76 @@
-//! Portable Cunningham recursion. Each row has constant k = n - m.
+//! Shared scalar and NEON Cunningham recursion. Each row has constant k = n - m.
 //! Acceleration needs three consecutive rows and its gradient needs five.
 
 use super::{Gravity, Matrix3, Vector3, INV_K};
+
+/// Sum the cosine and sine contributions from the lower and upper orders.
+/// Acceleration and the even partials also use a central order. The odd
+/// partials omit it and reverse the sign of the lower sine contribution.
+#[inline(always)]
+fn sums<const NEON: bool, const PARTIALS: bool>(
+    c: &[f64],
+    s: &[f64],
+    (vm, wm): (&[f64], &[f64]),
+    (vp, wp): (&[f64], &[f64]),
+    mid: Option<(&[f64], &[f64])>,
+) -> [f64; 5] {
+    let initial = ([0.; 5], 0);
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    let (mut out, start) = if NEON {
+        (
+            super::neon::pairs::<PARTIALS>(c, s, (vm, wm), (vp, wp), mid),
+            c.len() & !1,
+        )
+    } else {
+        initial
+    };
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "neon")))]
+    let (mut out, start) = initial;
+    for i in start..c.len() {
+        let (c, s) = (c[i], s[i]);
+        out[0] += c.mul_add(vm[i], s * wm[i]);
+        out[1] += c.mul_add(vp[i], s * wp[i]);
+        out[2] += if mid.is_some() {
+            s.mul_add(vm[i], -c * wm[i])
+        } else {
+            c.mul_add(wm[i], -s * vm[i])
+        };
+        out[3] += if PARTIALS {
+            c.mul_add(wp[i], -s * vp[i])
+        } else {
+            s.mul_add(vp[i], -c * wp[i])
+        };
+        if let Some((v, w)) = mid {
+            out[4] += c.mul_add(v[i], s * w[i]);
+        }
+    }
+    out
+}
+
+#[inline(always)]
+fn advance<const NEON: bool, const R: usize, const B: usize>(
+    v: &mut [[f64; B]; R],
+    w: &mut [[f64; B]; R],
+    [a, b, c]: [usize; 3],
+    k: usize,
+    lim: usize,
+    zk: f64,
+    rk: f64,
+) {
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    if NEON {
+        return super::neon::row(v, w, [a, b, c], k, lim, zk, rk);
+    }
+    let two_k_m1 = (2 * k - 1) as f64;
+    let k_m1 = (k - 1) as f64;
+    for m in 0..=lim {
+        let two_m = (2 * m) as f64;
+        let d = (two_m + two_k_m1) * zk;
+        let d2 = (two_m + k_m1) * rk;
+        v[c][m] = d.mul_add(v[b][m], -(d2 * v[a][m]));
+        w[c][m] = d.mul_add(w[b][m], -(d2 * w[a][m]));
+    }
+}
 
 impl Gravity {
     /// Fill sub-diagonal `k = 0` (the diagonal `V_{m,m}, W_{m,m}`) for `m = 0..=m_lim`.
@@ -88,10 +157,10 @@ impl Gravity {
         }
     }
 
-    /// Portable scalar acceleration using a 3-row sub-diagonal (`k = n - m`) ring buffer
+    /// Acceleration using a 3-row sub-diagonal (`k = n - m`) ring buffer
     /// and contiguous `c_diag` / `s_diag` tables. See Montenbruck & Gill Eq. 3.33.
     #[inline(always)]
-    pub(super) fn accel_scalar<const BUF: usize>(
+    pub(super) fn accel_ring<const BUF: usize, const NEON: bool>(
         &self,
         pos: &Vector3,
         degree: usize,
@@ -182,27 +251,8 @@ impl Gravity {
                 let w1_m = &w_ring[r1][1..=m_hi];
                 let v2_m = &v_ring[r2][..m_hi];
                 let w2_m = &w_ring[r2][..m_hi];
-                let mut s_cvm1 = 0.0;
-                let mut s_cvp1 = 0.0;
-                let mut s_svm1 = 0.0;
-                let mut s_svp1 = 0.0;
-                let mut s_cv0 = 0.0;
-                for i in 0..m_hi {
-                    let cnm = c_m[i];
-                    let snm = s_m[i];
-                    let vm1 = v2_m[i];
-                    let wm1 = w2_m[i];
-                    let vm = v1_m[i];
-                    let wm = w1_m[i];
-                    let vp1 = v0_m[i];
-                    let wp1 = w0_m[i];
-
-                    s_cvm1 += cnm.mul_add(vm1, snm * wm1);
-                    s_cvp1 += cnm.mul_add(vp1, snm * wp1);
-                    s_svm1 += snm.mul_add(vm1, -(cnm * wm1));
-                    s_svp1 += snm.mul_add(vp1, -(cnm * wp1));
-                    s_cv0 += cnm.mul_add(vm, snm * wm);
-                }
+                let [s_cvm1, s_cvp1, s_svm1, s_svp1, s_cv0] =
+                    sums::<NEON, false>(c_m, s_m, (v2_m, w2_m), (v0_m, w0_m), Some((v1_m, w1_m)));
                 ax_m += f21.mul_add(s_cvm1, -s_cvp1);
                 ay_m += f21.mul_add(s_svm1, s_svp1);
                 az -= f1 * s_cv0;
@@ -216,15 +266,15 @@ impl Gravity {
                     let inv_k = INV_K[next_r];
                     let zk = zfac * inv_k;
                     let rk = rfac * inv_k;
-                    let two_k_m1 = (2 * next_r - 1) as f64;
-                    let k_m1 = (next_r - 1) as f64;
-                    for m in 0..=lim {
-                        let two_m = (2 * m) as f64;
-                        let d = (two_m + two_k_m1) * zk;
-                        let d2 = (two_m + k_m1) * rk;
-                        v_ring[r2][m] = d.mul_add(v_ring[r1][m], -(d2 * v_ring[r0][m]));
-                        w_ring[r2][m] = d.mul_add(w_ring[r1][m], -(d2 * w_ring[r0][m]));
-                    }
+                    advance::<NEON, _, _>(
+                        &mut v_ring,
+                        &mut w_ring,
+                        [r0, r1, r2],
+                        next_r,
+                        lim,
+                        zk,
+                        rk,
+                    );
                 }
             }
         }
@@ -234,10 +284,10 @@ impl Gravity {
         numeris::vector![ax, ay, az] * self.gravity_constant / self.radius / self.radius
     }
 
-    /// Portable scalar acceleration and position partials using a 5-row sub-diagonal
+    /// Acceleration and position partials using a 5-row sub-diagonal
     /// (`k = n - m`) ring buffer. See Montenbruck & Gill Eqs. 3.33 and 7.65–7.69.
     #[inline(always)]
-    pub(super) fn accel_and_partials_scalar<const BUF: usize>(
+    pub(super) fn accel_and_partials_ring<const BUF: usize, const NEON: bool>(
         &self,
         pos: &Vector3,
         degree: usize,
@@ -355,26 +405,13 @@ impl Gravity {
                     let w1_m = &w1[1..=m_hi];
                     let v2_m = &v2[..m_hi];
                     let w2_m = &w2[..m_hi];
-                    let mut sa_cvm1 = 0.0;
-                    let mut sa_cvp1 = 0.0;
-                    let mut sa_svm1 = 0.0;
-                    let mut sa_svp1 = 0.0;
-                    let mut sa_cv0 = 0.0;
-                    for i in 0..m_hi {
-                        let cnm = c_m[i];
-                        let snm = s_m[i];
-                        let avm1 = v2_m[i];
-                        let awm1 = w2_m[i];
-                        let avm = v1_m[i];
-                        let awm = w1_m[i];
-                        let avp1 = v0_m[i];
-                        let awp1 = w0_m[i];
-                        sa_cvm1 += cnm.mul_add(avm1, snm * awm1);
-                        sa_cvp1 += cnm.mul_add(avp1, snm * awp1);
-                        sa_svm1 += snm.mul_add(avm1, -(cnm * awm1));
-                        sa_svp1 += snm.mul_add(avp1, -(cnm * awp1));
-                        sa_cv0 += cnm.mul_add(avm, snm * awm);
-                    }
+                    let [sa_cvm1, sa_cvp1, sa_svm1, sa_svp1, sa_cv0] = sums::<NEON, false>(
+                        c_m,
+                        s_m,
+                        (v2_m, w2_m),
+                        (v0_m, w0_m),
+                        Some((v1_m, w1_m)),
+                    );
                     ax_m += f21.mul_add(sa_cvm1, -sa_cvp1);
                     ay_m += f21.mul_add(sa_svm1, sa_svp1);
                     az -= f1 * sa_cv0;
@@ -425,27 +462,13 @@ impl Gravity {
                     let v0_m = &v0[4..m_hi + 3];
                     let w0_m = &w0[4..m_hi + 3];
 
-                    let mut sp_cmm2 = 0.0;
-                    let mut sp_cm0 = 0.0;
-                    let mut sp_cmp2 = 0.0;
-                    let mut sp_smm2 = 0.0;
-                    let mut sp_smp2 = 0.0;
-                    for i in 0..len {
-                        let cnm = c_m[i];
-                        let snm = s_m[i];
-                        let vmm2 = v4_m[i];
-                        let wmm2 = w4_m[i];
-                        let vm = v2_m[i];
-                        let wm = w2_m[i];
-                        let vmp2 = v0_m[i];
-                        let wmp2 = w0_m[i];
-
-                        sp_cmm2 += cnm.mul_add(vmm2, snm * wmm2);
-                        sp_cm0 += cnm.mul_add(vm, snm * wm);
-                        sp_cmp2 += cnm.mul_add(vmp2, snm * wmp2);
-                        sp_smm2 += snm.mul_add(vmm2, -(cnm * wmm2));
-                        sp_smp2 += cnm.mul_add(wmp2, -(snm * vmp2));
-                    }
+                    let [sp_cmm2, sp_cmp2, sp_smm2, sp_smp2, sp_cm0] = sums::<NEON, true>(
+                        c_m,
+                        s_m,
+                        (v4_m, w4_m),
+                        (v0_m, w0_m),
+                        Some((v2_m, w2_m)),
+                    );
                     let daz_k = f21 * sp_cm0;
                     dazdz += daz_k;
                     daxdx_m += f41.mul_add(sp_cmm2, 2.0f64.mul_add(-daz_k, sp_cmp2));
@@ -455,23 +478,8 @@ impl Gravity {
                     let w3_m = &w3[1..=len];
                     let v1_m = &v1[3..m_hi + 2];
                     let w1_m = &w1[3..m_hi + 2];
-                    let mut sp_cmm1 = 0.0;
-                    let mut sp_cmp1 = 0.0;
-                    let mut sp_smm1 = 0.0;
-                    let mut sp_smp1 = 0.0;
-                    for i in 0..len {
-                        let cnm = c_m[i];
-                        let snm = s_m[i];
-                        let vmm1 = v3_m[i];
-                        let wmm1 = w3_m[i];
-                        let vmp1 = v1_m[i];
-                        let wmp1 = w1_m[i];
-
-                        sp_cmm1 += cnm.mul_add(vmm1, snm * wmm1);
-                        sp_cmp1 += cnm.mul_add(vmp1, snm * wmp1);
-                        sp_smm1 += cnm.mul_add(wmm1, -(snm * vmm1));
-                        sp_smp1 += cnm.mul_add(wmp1, -(snm * vmp1));
-                    }
+                    let [sp_cmm1, sp_cmp1, sp_smm1, sp_smp1, _] =
+                        sums::<NEON, true>(c_m, s_m, (v3_m, w3_m), (v1_m, w1_m), None);
                     daxdz_m += f1.mul_add(sp_cmp1, -(f31 * sp_cmm1));
                     daydz_m += f1.mul_add(sp_smp1, f31 * sp_smm1);
                 }
@@ -485,15 +493,15 @@ impl Gravity {
                     let inv_k = INV_K[next_r];
                     let zk = zfac * inv_k;
                     let rk = rfac * inv_k;
-                    let two_k_m1 = (2 * next_r - 1) as f64;
-                    let k_m1 = (next_r - 1) as f64;
-                    for m in 0..=lim {
-                        let two_m = (2 * m) as f64;
-                        let d = (two_m + two_k_m1) * zk;
-                        let d2 = (two_m + k_m1) * rk;
-                        v_ring[r4][m] = d.mul_add(v_ring[r3][m], -(d2 * v_ring[r2][m]));
-                        w_ring[r4][m] = d.mul_add(w_ring[r3][m], -(d2 * w_ring[r2][m]));
-                    }
+                    advance::<NEON, _, _>(
+                        &mut v_ring,
+                        &mut w_ring,
+                        [r2, r3, r4],
+                        next_r,
+                        lim,
+                        zk,
+                        rk,
+                    );
                 }
             }
         }

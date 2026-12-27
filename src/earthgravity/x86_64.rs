@@ -24,7 +24,7 @@ impl Gravity {
         degree: usize,
         max_order: usize,
     ) -> Vector3 {
-        self.accel_scalar_dispatch(pos, degree, max_order)
+        self.accel_dispatch::<false>(pos, degree, max_order)
     }
 
     #[target_feature(enable = "avx2,fma")]
@@ -34,7 +34,7 @@ impl Gravity {
         degree: usize,
         max_order: usize,
     ) -> (Vector3, Matrix3) {
-        self.accel_and_partials_scalar_dispatch(pos, degree, max_order)
+        self.accel_and_partials_dispatch::<false>(pos, degree, max_order)
     }
 
     #[target_feature(enable = "fma")]
@@ -44,7 +44,7 @@ impl Gravity {
         degree: usize,
         max_order: usize,
     ) -> Vector3 {
-        self.accel_scalar_dispatch(pos, degree, max_order)
+        self.accel_dispatch::<false>(pos, degree, max_order)
     }
 
     #[target_feature(enable = "fma")]
@@ -54,7 +54,7 @@ impl Gravity {
         degree: usize,
         max_order: usize,
     ) -> (Vector3, Matrix3) {
-        self.accel_and_partials_scalar_dispatch(pos, degree, max_order)
+        self.accel_and_partials_dispatch::<false>(pos, degree, max_order)
     }
 
     #[target_feature(enable = "avx2")]

@@ -1,3 +1,5 @@
+#[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+mod neon;
 mod scalar;
 mod small;
 #[cfg(test)]
@@ -501,6 +503,9 @@ const SMALL_MAX_DEG: usize = 12;
 const SMALL_MAX_DEG: usize = 6;
 const SMALL_DIM: usize = SMALL_MAX_DEG + 1;
 
+// The portable implementation stays available for direct parity tests.
+const USE_NEON: bool = cfg!(all(target_arch = "aarch64", target_feature = "neon"));
+
 /// Precomputed `1.0 / k` for `k = 0..MAX_COEFF_DIM` (`INV_K[0] = 0.0`).
 const INV_K: [f64; MAX_COEFF_DIM] = {
     let mut t = [0.0; MAX_COEFF_DIM];
@@ -558,7 +563,7 @@ impl Gravity {
                 return unsafe { self.accel_fma(pos, degree, max_order) };
             }
         }
-        self.accel_scalar_dispatch(pos, degree, max_order)
+        self.accel_dispatch::<USE_NEON>(pos, degree, max_order)
     }
 
     /// Acceleration (as [`Gravity::accel`]) and its partial derivatives with
@@ -593,11 +598,16 @@ impl Gravity {
                 return unsafe { self.accel_and_partials_fma(pos, degree, max_order) };
             }
         }
-        self.accel_and_partials_scalar_dispatch(pos, degree, max_order)
+        self.accel_and_partials_dispatch::<USE_NEON>(pos, degree, max_order)
     }
 
     #[inline(always)]
-    fn accel_scalar_dispatch(&self, pos: &Vector3, degree: usize, max_order: usize) -> Vector3 {
+    fn accel_dispatch<const NEON: bool>(
+        &self,
+        pos: &Vector3,
+        degree: usize,
+        max_order: usize,
+    ) -> Vector3 {
         match degree {
             1 => self.accel_fixed::<1, 3>(pos, max_order),
             2 => self.accel_fixed::<2, 4>(pos, max_order),
@@ -617,13 +627,13 @@ impl Gravity {
             11 => self.accel_fixed::<11, 13>(pos, max_order),
             #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             12 => self.accel_fixed::<12, 14>(pos, max_order),
-            _ if max_order <= 5 => self.accel_scalar::<8>(pos, degree, max_order),
-            _ => self.accel_scalar::<MAX_COEFF_DIM>(pos, degree, max_order),
+            _ if max_order <= 5 => self.accel_ring::<8, NEON>(pos, degree, max_order),
+            _ => self.accel_ring::<MAX_COEFF_DIM, NEON>(pos, degree, max_order),
         }
     }
 
     #[inline(always)]
-    fn accel_and_partials_scalar_dispatch(
+    fn accel_and_partials_dispatch<const NEON: bool>(
         &self,
         pos: &Vector3,
         degree: usize,
@@ -648,8 +658,8 @@ impl Gravity {
             11 => self.accel_and_partials_fixed::<11, 14>(pos, max_order),
             #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
             12 => self.accel_and_partials_fixed::<12, 15>(pos, max_order),
-            _ if max_order <= 5 => self.accel_and_partials_scalar::<8>(pos, degree, max_order),
-            _ => self.accel_and_partials_scalar::<MAX_COEFF_DIM>(pos, degree, max_order),
+            _ if max_order <= 5 => self.accel_and_partials_ring::<8, NEON>(pos, degree, max_order),
+            _ => self.accel_and_partials_ring::<MAX_COEFF_DIM, NEON>(pos, degree, max_order),
         }
     }
 

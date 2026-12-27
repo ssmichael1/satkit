@@ -855,8 +855,26 @@ fn parity_against_cunningham_reference_across_regimes_and_degrees() {
                 let (ap, p) = g.accel_and_partials(&pos, deg, ord);
 
                 // Portable scalar path checked directly alongside dispatched path.
-                let a_scalar = g.accel_scalar_dispatch(&pos, deg, ord);
-                let (ap_scalar, p_scalar) = g.accel_and_partials_scalar_dispatch(&pos, deg, ord);
+                let a_scalar = g.accel_dispatch::<false>(&pos, deg, ord);
+                let (ap_scalar, p_scalar) = g.accel_and_partials_dispatch::<false>(&pos, deg, ord);
+
+                // The NEON path preserves the portable order of addition and
+                // the fused multiply-add operands, including odd-length tails.
+                #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+                for (actual, expected) in [
+                    (a.as_slice(), a_scalar.as_slice()),
+                    (ap.as_slice(), ap_scalar.as_slice()),
+                    (p.as_slice(), p_scalar.as_slice()),
+                ] {
+                    for (x, y) in actual.iter().zip(expected) {
+                        assert_eq!(
+                            x.to_bits(),
+                            y.to_bits(),
+                            "{} {label} ({deg},{ord}) NEON {x} vs scalar {y}",
+                            g.name
+                        );
+                    }
+                }
 
                 let rel_a = (a - ref_a).norm() / ref_a.norm();
                 let rel_ap = (ap - ref_a).norm() / ref_a.norm();
