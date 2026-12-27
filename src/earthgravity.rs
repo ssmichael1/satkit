@@ -485,6 +485,11 @@ pub struct Gravity {
 }
 
 /// Largest degree handled by the small fixed-size specialization (`c_low`/`s_low`).
+// The general scalar ring has noticeable setup cost for intermediate
+// degrees on Apple Silicon. Keep the AVX2 crossover unchanged.
+#[cfg(target_arch = "aarch64")]
+const SMALL_MAX_DEG: usize = 12;
+#[cfg(not(target_arch = "aarch64"))]
 const SMALL_MAX_DEG: usize = 6;
 const SMALL_DIM: usize = SMALL_MAX_DEG + 1;
 
@@ -998,6 +1003,18 @@ impl Gravity {
             4 => self.accel_fixed::<4, 6>(pos, max_order),
             5 => self.accel_fixed::<5, 7>(pos, max_order),
             6 => self.accel_fixed::<6, 8>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            7 => self.accel_fixed::<7, 9>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            8 => self.accel_fixed::<8, 10>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            9 => self.accel_fixed::<9, 11>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            10 => self.accel_fixed::<10, 12>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            11 => self.accel_fixed::<11, 13>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            12 => self.accel_fixed::<12, 14>(pos, max_order),
             _ if max_order <= 5 => self.accel_scalar::<8>(pos, degree, max_order),
             _ => self.accel_scalar::<MAX_COEFF_DIM>(pos, degree, max_order),
         }
@@ -1017,6 +1034,18 @@ impl Gravity {
             4 => self.accel_and_partials_fixed::<4, 7>(pos, max_order),
             5 => self.accel_and_partials_fixed::<5, 8>(pos, max_order),
             6 => self.accel_and_partials_fixed::<6, 9>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            7 => self.accel_and_partials_fixed::<7, 10>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            8 => self.accel_and_partials_fixed::<8, 11>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            9 => self.accel_and_partials_fixed::<9, 12>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            10 => self.accel_and_partials_fixed::<10, 13>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            11 => self.accel_and_partials_fixed::<11, 14>(pos, max_order),
+            #[cfg(target_arch = "aarch64")]
+            12 => self.accel_and_partials_fixed::<12, 15>(pos, max_order),
             _ if max_order <= 5 => self.accel_and_partials_scalar::<8>(pos, degree, max_order),
             _ => self.accel_and_partials_scalar::<MAX_COEFF_DIM>(pos, degree, max_order),
         }
@@ -3390,7 +3419,7 @@ gfc 2 2 2.439383e-6 -1.400273e-6
             ("heo", numeris::vector![-25000.0e3, 41000.0e3, -32000.0e3]),
         ];
 
-        // Covers every small specialization (1..=6), the AVX2 dispatch threshold (6 -> 7),
+        // Covers every small specialization (through 12 on AArch64), the AVX2 dispatch threshold (6 -> 7),
         // SIMD tail lengths 0/1/2/3, zonal-only (order=0), m=1-only (order=1), m=2, and full deg 70.
         let deg_ord_cases = [
             (1, 0),
@@ -3405,6 +3434,12 @@ gfc 2 2 2.439383e-6 -1.400273e-6
             (6, 6),
             (7, 7),
             (8, 8),
+            (9, 9),
+            (10, 10),
+            (10, 6),
+            (11, 11),
+            (12, 12),
+            (13, 13),
             (12, 5),
             (16, 16),
             (20, 10),

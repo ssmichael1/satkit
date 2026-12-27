@@ -134,21 +134,44 @@ fn bench_earthgravity(c: &mut Criterion) {
     let pos: Vector3 = numeris::vector![consts::WGS84_A + 400.0e3, 1000.0e3, 2000.0e3];
     let gravity = satkit::earthgravity::jgm3();
 
-    group.bench_function("accel_deg4", |b| {
-        b.iter(|| gravity.accel(black_box(&pos), 4, 4))
-    });
-    group.bench_function("accel_deg16", |b| {
-        b.iter(|| gravity.accel(black_box(&pos), 16, 16))
-    });
-    group.bench_function("accel_deg40", |b| {
-        b.iter(|| gravity.accel(black_box(&pos), 40, 40))
-    });
-    group.bench_function("accel_deg70", |b| {
-        b.iter(|| gravity.accel(black_box(&pos), 70, 70))
-    });
-    group.bench_function("accel_and_partials_deg4", |b| {
-        b.iter(|| gravity.accel_and_partials(black_box(&pos), 4, 4))
-    });
+    // Include both sides of the x86 SIMD and AArch64 scalar crossovers,
+    // plus low-order runs that skip most of the harmonic triangle.
+    for (degree, order) in [
+        (1, 1),
+        (2, 0),
+        (4, 4),
+        (6, 6),
+        (7, 7),
+        (8, 8),
+        (9, 9),
+        (10, 10),
+        (11, 11),
+        (12, 12),
+        (13, 13),
+        (16, 16),
+        (20, 20),
+        (40, 40),
+        (70, 70),
+        (20, 0),
+        (70, 5),
+        (70, 6),
+        (70, 30),
+    ] {
+        // Preserve the existing Criterion IDs for full-order baselines.
+        let suffix = if degree == order {
+            format!("deg{degree}")
+        } else {
+            format!("deg{degree}_ord{order}")
+        };
+        group.bench_function(format!("accel_{suffix}"), |b| {
+            b.iter(|| gravity.accel(black_box(&pos), black_box(degree), black_box(order)))
+        });
+        group.bench_function(format!("accel_and_partials_{suffix}"), |b| {
+            b.iter(|| {
+                gravity.accel_and_partials(black_box(&pos), black_box(degree), black_box(order))
+            })
+        });
+    }
 
     group.finish();
 }
