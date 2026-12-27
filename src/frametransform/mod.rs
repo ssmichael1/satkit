@@ -7,15 +7,15 @@
 //!
 //! | Function | From | To | Accuracy | Notes |
 //! |---|---|---|---|---|
-//! | [`qitrf2gcrf`](crate::frametransform::qitrf2gcrf) | ITRF | GCRF | Full IERS 2010 | Computationally expensive; requires EOP |
-//! | [`qgcrf2itrf`](crate::frametransform::qgcrf2itrf) | GCRF | ITRF | Full IERS 2010 | Conjugate of `qitrf2gcrf` |
-//! | [`qitrf2gcrf_approx`](crate::frametransform::qitrf2gcrf_approx) | ITRF | GCRF | ~1 arcsec | Approximate chain (see below); no polar motion; fast |
-//! | [`qgcrf2itrf_approx`](crate::frametransform::qgcrf2itrf_approx) | GCRF | ITRF | ~1 arcsec | Conjugate of `qitrf2gcrf_approx` |
-//! | [`qteme2itrf`](crate::frametransform::qteme2itrf) | TEME | ITRF | Exact | For SGP4 output: GMST82 then polar motion; Vallado Eq. 3-90 |
-//! | [`qteme2gcrf`](crate::frametransform::qteme2gcrf) | TEME | GCRF | 0.55 arcsec | Approximate: GMST82 to PEF, then the approximate chain (no polar motion); `rotation(TEME, GCRF)` is the full one |
-//! | [`qmod2gcrf`](crate::frametransform::qmod2gcrf) | MOD | EME2000 | Precession only | IAU 2006 precession, no frame bias (23 mas from GCRF); Vallado Eqs. 3-88, 3-89 |
-//! | [`qtod2mod_approx`](crate::frametransform::qtod2mod_approx) | TOD | MOD | 0.9 arcsec | Two-term nutation |
-//! | [`qtirs2cirs`](crate::frametransform::qtirs2cirs) | TIRS | CIRS | Full | Earth rotation angle only |
+//! | [`qitrf2gcrf`] | ITRF | GCRF | Full IERS 2010 | Computationally expensive; requires EOP |
+//! | [`qgcrf2itrf`] | GCRF | ITRF | Full IERS 2010 | Conjugate of `qitrf2gcrf` |
+//! | [`qitrf2gcrf_approx`] | ITRF | GCRF | ~1 arcsec | Approximate chain (see below); no polar motion; fast |
+//! | [`qgcrf2itrf_approx`] | GCRF | ITRF | ~1 arcsec | Conjugate of `qitrf2gcrf_approx` |
+//! | [`qteme2itrf`] | TEME | ITRF | Exact | For SGP4 output: GMST82 then polar motion; Vallado Eq. 3-90 |
+//! | [`qteme2gcrf`] | TEME | GCRF | 0.55 arcsec | Approximate: GMST82 to PEF, then the approximate chain (no polar motion); `rotation(TEME, GCRF)` is the full one |
+//! | [`qmod2gcrf`] | MOD | EME2000 | Precession only | IAU 2006 precession, no frame bias (23 mas from GCRF); Vallado Eqs. 3-88, 3-89 |
+//! | [`qtod2mod_approx`] | TOD | MOD | 0.9 arcsec | Two-term nutation |
+//! | [`qtirs2cirs`] | TIRS | CIRS | Full | Earth rotation angle only |
 //!
 //! # Frame Descriptions
 //!
@@ -28,11 +28,11 @@
 //!
 //! # The approximate reduction
 //!
-//! The `_approx` functions ([`qitrf2gcrf_approx`](crate::frametransform::qitrf2gcrf_approx),
-//! [`qgcrf2itrf_approx`](crate::frametransform::qgcrf2itrf_approx),
-//! [`qteme2gcrf`](crate::frametransform::qteme2gcrf), [`rotation_approx`](crate::frametransform::rotation_approx), ...) chain GAST ([`gmst`](crate::frametransform::gmst) (IAU 1982)
-//! plus the two-term [`eqeq`](crate::frametransform::eqeq)), the two-term nutation of
-//! [`qtod2mod_approx`](crate::frametransform::qtod2mod_approx) and the IAU 2006 precession of [`qmod2gcrf`](crate::frametransform::qmod2gcrf) (no frame
+//! The `_approx` functions ([`qitrf2gcrf_approx`],
+//! [`qgcrf2itrf_approx`],
+//! [`qteme2gcrf`], [`rotation_approx`], ...) chain GAST ([`gmst`] (IAU 1982)
+//! plus the two-term [`eqeq`]), the two-term nutation of
+//! [`qtod2mod_approx`] and the IAU 2006 precession of [`qmod2gcrf`] (no frame
 //! bias), after Vallado (2013) §3.7.3. The chain is often labelled
 //! "IAU-76/FK5", but it is neither the IAU 1976 precession nor the 106-term
 //! IAU 1980 nutation series. It neglects polar motion. Against the full IERS

@@ -16,7 +16,7 @@
 //! throughout (never the Bulletin B columns, which end earlier and would
 //! introduce a splice).
 //!
-//! Before the table's first row there is no EOP: [`get`](crate::earth_orientation_params::get) returns `None`,
+//! Before the table's first row there is no EOP: [`get`] returns `None`,
 //! the frame transforms use zeros (so UT1 = UTC, as in ERFA), and a
 //! one-time warning is logged.
 //!
@@ -30,17 +30,17 @@
 //! (`data/manifest.json`, `eop` section).
 //!
 //! A table can also be given by value, as a slice of
-//! [`EopRecord`](crate::earth_orientation_params::EopRecord) rows, with
-//! [`set_table`](crate::earth_orientation_params::set_table): for EOP from
+//! [`EopRecord`] rows, with
+//! [`set_table`]: for EOP from
 //! another provider or format, a subset or a smoothed version of the IERS
 //! table, or a synthetic table in a test.
-//! [`reset`](crate::earth_orientation_params::reset) discards whatever table
+//! [`reset`] discards whatever table
 //! is loaded and loads the data-directory one again.
 //!
-//! The file is published once a day, so [`refresh_into`](crate::earth_orientation_params::refresh_into) leaves a copy
+//! The file is published once a day, so [`refresh_into`] leaves a copy
 //! fetched within the last 24 h alone without contacting anyone, and past
 //! that sends a conditional request that costs a `304` when the file has not
-//! changed (see [`refresh_file`](crate::utils::refresh_file)).
+//! changed (see [`refresh_file`]).
 //!
 //! This module also provides a way to disable warnings about out-of-range EOP data,
 //! allowing users to suppress these warnings if they are aware of the limitations of the data.
