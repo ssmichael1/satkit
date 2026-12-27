@@ -104,7 +104,7 @@ plugins:
       # tutorials directory: the plugin's default converts every *.py, which
       # ran docs/examples/gen_plots.py (a build script, not a page) as a
       # notebook, where `__file__` is undefined.
-      include: ["tutorials/*.py", "tutorials/*.ipynb"]
+      include: ["tutorials/*.py"]
       execute: true
       # mkdocs-jupyter defaults to True, which publishes a raising notebook
       # with its traceback and lets the build pass. Fail the build instead
@@ -113,12 +113,6 @@ plugins:
       kernel_name: python3
       include_source: true
       include_requirejs: false
-      execute_ignore:
-        - "tutorials/.ipynb_checkpoints/*"
-        # Downloads a month of IGS SP3 files and runs several fits; kept as
-        # an .ipynb, committed with stored outputs instead of executing at
-        # build time.
-        - "tutorials/ecom-solar-radiation-pressure.ipynb"
 
   # The tutorial notebooks were renamed from titles with spaces
   # ("Time Systems.ipynb") to slugs; the old URLs redirect. A key is
@@ -136,7 +130,7 @@ plugins:
         "tutorials/TLE Fitting.md": tutorials/tle-fitting.py
         "tutorials/SGP4 vs Numerical Propagation.md": tutorials/sgp4-vs-numerical-propagation.py
         "tutorials/GPS Example.md": tutorials/gps-example.py
-        "tutorials/ECOM Solar Radiation Pressure.md": tutorials/ecom-solar-radiation-pressure.ipynb
+        "tutorials/ECOM Solar Radiation Pressure.md": tutorials/ecom-solar-radiation-pressure.py
         "tutorials/Orbit Maneuvers.md": tutorials/orbit-maneuvers.py
         "tutorials/User-Defined Forces.md": tutorials/user-defined-forces.py
         "tutorials/Orbit Ephemeris Message.md": tutorials/orbit-ephemeris-message.py
@@ -176,7 +170,7 @@ nav:
           - SGP4 vs Numerical Propagation: tutorials/sgp4-vs-numerical-propagation.py
       - Numerical Propagation:
           - GPS Example: tutorials/gps-example.py
-          - ECOM Solar Radiation Pressure: tutorials/ecom-solar-radiation-pressure.ipynb
+          - ECOM Solar Radiation Pressure: tutorials/ecom-solar-radiation-pressure.py
           - Orbit Maneuvers: tutorials/orbit-maneuvers.py
           - User-Defined Forces: tutorials/user-defined-forces.py
           - Orbit Ephemeris Message: tutorials/orbit-ephemeris-message.py

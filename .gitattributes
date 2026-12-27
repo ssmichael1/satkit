@@ -1,7 +1,5 @@
 *.ipynb filter=nbstripout
 *.ipynb diff=ipynb
-# Published with its stored outputs (execute_ignore in mkdocs.yml): not stripped.
-docs/tutorials/ecom-solar-radiation-pressure.ipynb -filter
 
 # Collapse the lockfile in GitHub diffs and keep it out of language stats;
 # review the Cargo.toml change instead. Regenerate on conflict with `cargo build`.

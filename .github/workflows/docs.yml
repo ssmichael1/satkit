@@ -114,6 +114,13 @@ jobs:
           path: docs/tutorials/ESA0OPSFIN_*.SP3
           key: gps-example-sp3-v1
 
+      # Likewise the ECOM tutorial's IGS orbit files.
+      - name: Cache the ECOM tutorial orbit files
+        uses: actions/cache@v6
+        with:
+          path: docs/tutorials/sp3-cache
+          key: ecom-tutorial-sp3-v1
+
       - name: Build docs
         env:
           SATKIT_DATA: ${{ github.workspace }}/astro-data

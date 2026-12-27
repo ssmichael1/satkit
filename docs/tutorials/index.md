@@ -40,7 +40,7 @@ Background: [Force Model](../guide/forces.md), [Empirical SRP (ECOM)](../guide/e
 | Page | Description |
 |----------|-------------|
 | [GPS Example](gps-example.py) | GPS orbit fit against ESA SP3 truth, integrator comparison |
-| [ECOM Solar Radiation Pressure](ecom-solar-radiation-pressure.ipynb) | ECOM fit to IGS GPS orbits, 30-day prediction and constellation benchmark |
+| [ECOM Solar Radiation Pressure](ecom-solar-radiation-pressure.py) | ECOM fit to IGS GPS orbits, 30-day prediction and constellation benchmark |
 | [Orbit Maneuvers](orbit-maneuvers.py) | Impulsive maneuvers, frame choice, low-thrust orbit raising |
 | [User-Defined Forces](user-defined-forces.py) | Subclassing `satproperties`: an electric thruster with propellant use, checked against the analytic spiral |
 | [Orbit Ephemeris Message](orbit-ephemeris-message.py) | Writing a propagation as a CCSDS OEM, reading and interpolating ephemerides, segments and covariance |
