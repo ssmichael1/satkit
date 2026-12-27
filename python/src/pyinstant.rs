@@ -756,6 +756,89 @@ impl PyInstant {
         self.to_datetime(py, utc)
     }
 
+    /// Convert to a ``numpy.datetime64`` with unit ``us``, as a UTC label
+    ///
+    /// The exact inverse of how a ``numpy.datetime64`` is read as a time:
+    /// ``satkit.time(t.to_datetime64()) == t``. A satkit.time is a whole
+    /// number of microseconds, so nothing is rounded.
+    ///
+    /// Returns:
+    ///     numpy.datetime64: ``datetime64[us]`` scalar with the UTC date and
+    ///     time of this instant
+    ///
+    /// Raises:
+    ///     OverflowError: If the time is within a day of the ends of
+    ///         satkit's range (about ±292,000 years), which a
+    ///         ``numpy.datetime64`` is not read back from
+    ///
+    /// Notes:
+    ///     numpy.datetime64 has no leap seconds: a time inside one
+    ///     (23:59:60.5) comes back as 23:59:59.5, as with ``to_datetime()``
+    ///     and Unix time, so it does not round-trip.
+    ///
+    /// Example:
+    ///
+    /// >>> satkit.time(2024, 1, 1, 12, 0, 0.5).to_datetime64()
+    /// np.datetime64('2024-01-01T12:00:00.500000')
+    fn to_datetime64(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let us = instant_to_datetime64_us(&self.0).ok_or_else(|| datetime64_overflow(None))?;
+        Ok(datetime64_type(py)?.call1((us, "us"))?.unbind())
+    }
+
+    /// Convert many times to one numpy ``datetime64[us]`` array of UTC labels
+    ///
+    /// The array form of ``to_datetime64()``, for the lists of times that
+    /// functions return and for plotting or pandas: one call instead of a
+    /// Python loop.
+    ///
+    /// Args:
+    ///     times (list[satkit.time] | tuple | numpy.ndarray): The times: a
+    ///         list, tuple or 1-D numpy object array of satkit.time,
+    ///         datetime.datetime or numpy.datetime64, or a 1-D
+    ///         numpy.datetime64 array (of any unit)
+    ///
+    /// Returns:
+    ///     numpy.ndarray: 1-D array of dtype ``datetime64[us]``, one element
+    ///     per time
+    ///
+    /// Raises:
+    ///     TypeError: If ``times`` is a single time or not a list, tuple or
+    ///         array of times
+    ///     OverflowError: If a time is within a day of the ends of satkit's
+    ///         range (about ±292,000 years); the message names the index
+    ///
+    /// Notes:
+    ///     A time inside a leap second (23:59:60.5) becomes 23:59:59.5, as
+    ///     in ``to_datetime64()``.
+    ///
+    /// Example:
+    ///
+    /// >>> t0 = satkit.time(2024, 1, 1)
+    /// >>> times = [t0 + satkit.duration.from_hours(h) for h in range(3)]
+    /// >>> satkit.time.datetime64_array(times)
+    /// array(['2024-01-01T00:00:00.000000', '2024-01-01T01:00:00.000000',
+    ///        '2024-01-01T02:00:00.000000'], dtype='datetime64[us]')
+    #[staticmethod]
+    fn datetime64_array(times: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        let py = times.py();
+        let input = times.to_time_input()?;
+        if input.scalar {
+            return Err(pyo3::exceptions::PyTypeError::new_err(
+                "expected a list, tuple or 1-D numpy array of times; \
+                 use to_datetime64() for a single time",
+            ));
+        }
+        let us = input
+            .times
+            .iter()
+            .enumerate()
+            .map(|(i, t)| instant_to_datetime64_us(t).ok_or_else(|| datetime64_overflow(Some(i))))
+            .collect::<PyResult<Vec<i64>>>()?;
+        Ok(np::PyArray1::from_vec(py, us)
+            .call_method1("view", ("datetime64[us]",))?
+            .unbind())
+    }
+
     /// Convert to Modified Julian date
     ///
     /// Args:
@@ -1360,6 +1443,23 @@ fn datetime64_unit(dtype: &Bound<'_, numpy::PyArrayDescr>) -> PyResult<Datetime6
 /// range less a day, so adding TAI − UTC cannot saturate (about ±292,000
 /// years)
 const DATETIME64_MAX_US: i128 = i64::MAX as i128 - 86_400_000_000;
+
+/// The count of a `datetime64[us]` for an instant: its Unix time in
+/// microseconds (a leap second repeats `23:59:59.x`). `None` outside the
+/// range `datetime64_counts_to_instants` accepts, so that every value
+/// written reads back as the same instant (and is never numpy's NaT).
+fn instant_to_datetime64_us(t: &Instant) -> Option<i64> {
+    let us = t.as_unixtime_microseconds();
+    ((us as i128).abs() <= DATETIME64_MAX_US).then_some(us)
+}
+
+/// The `OverflowError` for a time `instant_to_datetime64_us` refuses
+fn datetime64_overflow(index: Option<usize>) -> PyErr {
+    crate::pyduration::arithmetic_overflow(&match index {
+        Some(i) => format!("numpy.datetime64 for the time at index {i}"),
+        None => "numpy.datetime64 for this time".to_string(),
+    })
+}
 
 /// Why a `datetime64` element was refused
 enum Datetime64Error {
