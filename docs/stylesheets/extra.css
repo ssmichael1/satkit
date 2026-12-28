@@ -3,6 +3,27 @@
     --md-code-font: "JetBrains Mono", SFMono-Regular, Consolas, monospace;
 }
 
+/* Material uses a 20px root at standard widths and scales up on wide screens. */
+@media screen {
+    .md-content__inner.md-typeset {
+        font-size: 0.9rem;
+    }
+    .md-typeset h2 {
+        font-size: 1.4rem;
+    }
+    .md-typeset code {
+        font-size: 0.889em;
+    }
+    .md-typeset pre > code {
+        font-size: 0.8rem;
+    }
+    .md-tabs__link,
+    .md-nav,
+    .md-nav__link .md-typeset {
+        font-size: 0.75rem;
+    }
+}
+
 /* "Deep Space" palette — light mode */
 [data-md-color-scheme="default"] {
     --md-primary-fg-color: #1a2744;
