@@ -1,30 +1,40 @@
 # Concepts
 
-Background on the models and algorithms in `satkit`: what each one computes, the conventions it follows, its limits, and the sources it is taken from. These pages explain; the [Tutorials](../tutorials/index.md) show the same things at work, and the [API Reference](../api/index.md) documents each function.
+Choose an orbit model, understand its assumptions and check its accuracy. See the [tutorials](../tutorials/index.md) for worked examples or the [Python API](../api/index.md) for function signatures.
 
-Time scales, coordinate frames and quaternions are explained in their tutorials ([Time Systems](../tutorials/time-systems.py), [Coordinate Frames](../tutorials/coordinate-frames.py), [Quaternions](../tutorials/quaternion-rotations.py)), and the package-wide units and defaults are in [Units and Conventions](../getting-started/conventions.md).
+<div class="topic-index" markdown="1">
 
 ## Orbits and elements
 
-| Page | Description |
-|------|-------------|
-| [Keplerian Elements](kepler.md) | The classical element set, its conventions and limits, and conversions |
-| [TLEs, SGP4 & OMMs](tle.md) | SGP4, the TLE and OMM formats, loading element sets, catalog numbers above 99,999 |
-| [Lambert's Problem](lambert.md) | Izzo's method, the Lancaster-Blanchard parameterization, multi-revolution solutions |
+- [Keplerian elements](kepler.md)
+  How six orbital elements describe a two-body orbit and where the representation breaks down.
+- [TLEs, SGP4 and OMMs](tle.md)
+  How SGP4 interprets mean elements and when to use the OMM format.
+- [Lambert’s problem](lambert.md)
+  How two positions and a flight time determine possible transfer orbits.
 
 ## Numerical propagation
 
-| Page | Description |
-|------|-------------|
-| [Force Model](forces.md) | Modeled forces: gravity, third-body, drag, SRP, solid Earth tides, GR, thrust and user-defined forces |
-| [Empirical SRP (ECOM)](ecom.md) | The experimental ECOM solar-radiation-pressure model: DYB frame, coefficients, measured accuracy |
-| [ODE Integrators](integrators.md) | RKV / GJ8 integrators, step-size selection, tolerances |
-| [State Vectors, STM & Covariance](satstate.md) | The `satstate` class, state transition matrix, covariance, maneuvers |
-| [Maneuver Coordinate Frames](maneuver_frames.md) | RTN / NTW / LVLH definitions and when to use each |
+- [Force model](forces.md)
+  Which forces matter at different altitudes and how to choose a gravity field.
+- [ODE integrators](integrators.md)
+  How adaptive and fixed-step methods balance accuracy and computation time.
+- [Empirical radiation pressure](ecom.md)
+  How the experimental ECOM model represents solar radiation pressure in the DYB frame.
+- [State vectors and covariance](satstate.md)
+  How the state transition matrix maps initial uncertainty to a later time.
+- [Maneuver coordinate frames](maneuver_frames.md)
+  How RTN, NTW and LVLH define burn directions on eccentric orbits.
 
 ## Validation and sources
 
-| Page | Description |
-|------|-------------|
-| [GMAT Comparison](gmat_validation.md) | The committed GMAT regression corpus: regimes, force models, measured agreement |
-| [References](references.md) | Sources for every model and algorithm |
+- [GMAT comparison](gmat_validation.md)
+  Which force models were matched and how closely SatKit reproduced 25 NASA GMAT trajectories.
+- [References](references.md)
+  Original papers, standards and data sources for SatKit’s models and algorithms.
+
+</div>
+
+## Time and coordinates
+
+Start with [Units and Conventions](../getting-started/conventions.md). The [time systems](../tutorials/time-systems.py), [coordinate frames](../tutorials/coordinate-frames.py) and [quaternions](../tutorials/quaternion-rotations.py) tutorials explain how to apply them.

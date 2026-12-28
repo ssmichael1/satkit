@@ -219,3 +219,26 @@
     border-color: #22d3ee;
     color: #0f1a33;
 }
+
+/* Keep topic titles and summaries together as the sidebars appear or collapse. */
+.md-typeset .topic-index > ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0.9rem 1.4rem;
+    margin-inline: 0;
+    list-style: none;
+}
+.md-typeset .topic-index > ul > li {
+    margin: 0;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--md-default-fg-color--lightest);
+    color: var(--md-default-fg-color--light);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+.md-typeset .topic-index li > a {
+    display: block;
+    margin-bottom: 0.2rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+}

@@ -1,72 +1,78 @@
 # Tutorials
 
-Worked examples for the `satkit` Python package, organized from foundational concepts to applications. Each tutorial is a notebook, executed when the site is built, and its source can be downloaded from its page: a Python script with `# %%` cell markers, which VS Code, PyCharm, Spyder and Jupyter (with [Jupytext](https://jupytext.readthedocs.io)) open as a notebook. New to the package? Start with the [Quick Start](../getting-started/quickstart.md) and [Units and Conventions](../getting-started/conventions.md).
+Explore SatKit with runnable Python examples. For a first orbit, follow the [Quick Start](../getting-started/quickstart.md). For the mathematics behind each example, see [Concepts](../guide/index.md).
 
-To run a downloaded script, install SatKit and the packages it imports. For all tutorials, run `python -m pip install satkit matplotlib cartopy certifi pandas jinja2 scipy requests`. The plots use Matplotlib defaults outside the documentation tree. The GPS and ECOM examples also download precise orbit files on first use.
+??? tip "Download and run a tutorial"
 
-The models and algorithms behind the examples are described under [Concepts](../guide/index.md); each section below names its background pages.
+    Each page includes the output from a notebook run during the documentation build. Download its Python source and run it as a script, or open its `# %%` cells in VS Code, PyCharm, Spyder or Jupyter with [Jupytext](https://jupytext.readthedocs.io).
+
+    Install the packages the script imports, or install the dependencies for all tutorials together.
+
+    ```bash
+    python -m pip install satkit matplotlib cartopy certifi pandas jinja2 scipy requests
+    ```
+
+    Downloaded examples use Matplotlib’s default style. The GPS and ECOM tutorials download precise orbit files on first use.
+
+<div class="topic-index" markdown="1">
 
 ## Foundations
 
-Core concepts that underpin the rest of the library.
+- [Time systems](time-systems.py)
+  Convert between UTC, TAI, TT, TDB, UT1 and GPS.
+- [Quaternions](quaternion-rotations.py)
+  Compose rotations and interpolate between attitudes.
+- [Coordinate frames](coordinate-frames.py)
+  Rotate vectors between GCRF, ITRF and TEME.
+- [Geodetic coordinates](geodetic-coordinates.py)
+  Convert latitude and longitude to Cartesian and local coordinates.
+- [Keplerian elements](keplerian-elements.py)
+  Compare two-body motion with numerical propagation.
 
-Background: [Keplerian Elements](../guide/kepler.md).
+## SGP4 propagation
 
-| Page | Description |
-|----------|-------------|
-| [Time Systems](time-systems.py) | UTC, TAI, TT, TDB, UT1, GPS conversions and why they matter |
-| [Quaternions](quaternion-rotations.py) | Constructing, composing, and interpolating 3D rotations |
-| [Coordinate Frames](coordinate-frames.py) | GCRF, ITRF, TEME, and the rotations between them |
-| [Geodetic Coordinates](geodetic-coordinates.py) | The `itrfcoord` data type: geodetic, Cartesian, and local tangent planes |
-| [Keplerian Elements](keplerian-elements.py) | Orbital elements, Cartesian conversion, and two-body vs numerical propagation |
+- [Two-line element sets](two-line-element-set.py)
+  Load a TLE and plot a satellite’s ground track.
+- [Orbital mean-element messages](orbital-mean-element-message.py)
+  Read an OMM from JSON, XML or CSV and run SGP4.
+- [TLE fitting](tle-fitting.py)
+  Estimate mean elements from a series of state vectors.
+- [SGP4 vs numerical propagation](sgp4-vs-numerical-propagation.py)
+  See how two predictions diverge over three days.
 
-## SGP4 Propagation
+## Numerical propagation
 
-Analytic mean-element propagation from TLEs and OMMs.
-
-Background: [TLEs, SGP4 & OMMs](../guide/tle.md).
-
-| Page | Description |
-|----------|-------------|
-| [Two-Line Element Set](two-line-element-set.py) | Loading and using TLEs with SGP4 |
-| [Orbital Mean-Element Message](orbital-mean-element-message.py) | Loading OMMs (JSON, XML, CSV) for SGP4; the format for catalog numbers above 99,999 |
-| [TLE Fitting](tle-fitting.py) | Fitting TLEs from state vectors |
-| [SGP4 vs Numerical Propagation](sgp4-vs-numerical-propagation.py) | Comparing analytical and numerical orbit propagation |
-
-## Numerical Propagation
-
-High-fidelity force-model propagation with Runge-Kutta and Gauss-Jackson integrators.
-
-Background: [Force Model](../guide/forces.md), [Empirical SRP (ECOM)](../guide/ecom.md), [ODE Integrators](../guide/integrators.md), [State Vectors, STM & Covariance](../guide/satstate.md), [Maneuver Coordinate Frames](../guide/maneuver_frames.md) and the [GMAT comparison](../guide/gmat_validation.md).
-
-| Page | Description |
-|----------|-------------|
-| [GPS Example](gps-example.py) | GPS orbit fit against ESA SP3 truth, integrator comparison |
-| [ECOM Solar Radiation Pressure](ecom-solar-radiation-pressure.py) | ECOM fit to IGS GPS orbits, 30-day prediction and constellation benchmark |
-| [Orbit Maneuvers](orbit-maneuvers.py) | Impulsive maneuvers, frame choice, low-thrust orbit raising |
-| [User-Defined Forces](user-defined-forces.py) | Subclassing `satproperties`: an electric thruster with propellant use, checked against the analytic spiral |
-| [Orbit Ephemeris Message](orbit-ephemeris-message.py) | Writing a propagation as a CCSDS OEM, reading and interpolating ephemerides, segments and covariance |
-| [Covariance Propagation](covariance-propagation.py) | State transition matrix, uncertainty growth, and orbital frame analysis |
+- [GPS orbit determination](gps-example.py)
+  Fit an orbit to ESA SP3 data and compare integrators.
+- [ECOM solar radiation pressure](ecom-solar-radiation-pressure.py)
+  Fit radiation pressure coefficients and test a 30-day prediction.
+- [Orbit maneuvers](orbit-maneuvers.py)
+  Model impulsive burns and low-thrust orbit raising.
+- [User-defined forces](user-defined-forces.py)
+  Simulate an electric thruster as it consumes propellant.
+- [Orbit ephemeris messages](orbit-ephemeris-message.py)
+  Export a trajectory to CCSDS OEM and interpolate its states.
+- [Covariance propagation](covariance-propagation.py)
+  Track uncertainty along an orbit with the state transition matrix.
 
 ## Applications
 
-Common tasks built on top of the core library.
+- [Satellite ground contacts](satellite-ground-contacts.py)
+  Find when a satellite is visible from a ground station.
+- [Solar eclipse predictions](solar-eclipse-predictions.py)
+  Map the path of totality and compare predictions with NASA.
+- [Sun and Moon rise and set](sun-moon-rise-set.py)
+  Calculate twilight, rise and set times, and lunar phases.
+- [Optical observations](optical-observations-of-satellites.py)
+  Simulate satellite observations from the ground.
 
-| Page | Description |
-|----------|-------------|
-| [Satellite Ground Contacts](satellite-ground-contacts.py) | Computing satellite ground contacts and visibility |
-| [Solar Eclipse Predictions](solar-eclipse-predictions.py) | Besselian elements, path of totality, limits, duration and local circumstances, checked against NASA |
-| [Sun & Moon Rise/Set](sun-moon-rise-set.py) | Computing sunrise, sunset, twilight, moonrise, moonset and Moon phase times |
-| [Optical Observations](optical-observations-of-satellites.py) | Simulating optical satellite observations |
+## Mission design and environment
 
-## Mission Design and Environment
+- [Lambert targeting](lambert-targeting.py)
+  Compare transfer costs across launch and arrival dates.
+- [Planetary ephemerides](planetary-ephemerides.py)
+  Compare JPL DE440 positions with analytical models.
+- [Atmospheric density](atmospheric-density.py)
+  Explore how altitude and solar activity affect drag.
 
-Transfer design and the solar-system and atmosphere models.
-
-Background: [Lambert's Problem](../guide/lambert.md).
-
-| Page | Description |
-|----------|-------------|
-| [Lambert Targeting](lambert-targeting.py) | Orbit transfer design with delta-v computation and pork-chop plots |
-| [Planetary Ephemerides](planetary-ephemerides.py) | JPL DE440 and low-precision Sun/Moon/planet positions |
-| [Atmospheric Density](atmospheric-density.py) | NRLMSISE-00 density profiles, solar activity effects, and drag |
+</div>
