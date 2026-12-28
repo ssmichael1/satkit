@@ -1,0 +1,29 @@
+name: Native AVX2 gravity trial
+on:
+  push:
+    branches: [experiment/avx2-order]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SATKIT_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify native x86-64 with AVX2 and FMA
+        run: |
+          test "$(uname -m)" = x86_64
+          lscpu | grep -E 'Architecture|Model name|CPU\(s\)'
+          grep -qw avx2 /proc/cpuinfo
+          grep -qw fma /proc/cpuinfo
+          rustc -Vv
+      - name: Build then time all three implementations on one logical CPU
+        run: |
+          args=(--locked --release --no-default-features --lib benchmark_ordered_avx2)
+          cargo test "${args[@]}" --no-run
+          cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
+          taskset -c "$cpu" cargo test "${args[@]}" -- --ignored --nocapture --test-threads=1

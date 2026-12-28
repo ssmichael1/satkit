@@ -553,7 +553,7 @@ impl Gravity {
             {
                 if degree > SMALL_MAX_DEG && max_order >= 6 {
                     // SAFETY: both `avx2` and `fma` were detected on this CPU.
-                    return unsafe { self.accel_avx2_fma(pos, degree, max_order) };
+                    return unsafe { self.accel_avx2_fma::<false>(pos, degree, max_order) };
                 }
                 // SAFETY: both `avx2` and `fma` were detected on this CPU.
                 return unsafe { self.accel_scalar_avx2_fma(pos, degree, max_order) };
@@ -588,7 +588,9 @@ impl Gravity {
             {
                 if degree > SMALL_MAX_DEG && max_order >= 6 {
                     // SAFETY: both `avx2` and `fma` were detected on this CPU.
-                    return unsafe { self.accel_and_partials_avx2_fma(pos, degree, max_order) };
+                    return unsafe {
+                        self.accel_and_partials_avx2_fma::<false>(pos, degree, max_order)
+                    };
                 }
                 // SAFETY: both `avx2` and `fma` were detected on this CPU.
                 return unsafe { self.accel_and_partials_scalar_avx2_fma(pos, degree, max_order) };

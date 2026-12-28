@@ -8,6 +8,10 @@
 //! four lanes before any vector load. Rotation always overwrites the oldest
 //! row after its last use.
 
+#[cfg(test)]
+mod benchmark;
+mod ordered;
+
 use super::{Gravity, Matrix3, Vector3, INV_K, MAX_COEFF_DIM};
 
 /// Padded row length for 32-byte-aligned AVX2 Legendre ring buffers (`76 * 8 = 608`, divisible by 32).
@@ -76,7 +80,7 @@ impl Gravity {
     /// block covering `m_lim`.
     #[target_feature(enable = "avx2,fma")]
     #[inline]
-    unsafe fn legendre_row1_avx2(
+    unsafe fn legendre_row1_avx2<const ORDERED: bool>(
         zfac: f64,
         m_lim: usize,
         v0: *const f64,
@@ -89,6 +93,13 @@ impl Gravity {
         let mut vdz = _mm256_mul_pd(_mm256_setr_pd(1.0, 3.0, 5.0, 7.0), _mm256_set1_pd(zfac));
         let mut m = 0usize;
         while m <= m_lim {
+            if ORDERED {
+                let factors = _mm256_add_pd(
+                    _mm256_setr_pd(1., 3., 5., 7.),
+                    _mm256_set1_pd((2 * m) as f64),
+                );
+                vdz = _mm256_mul_pd(factors, _mm256_set1_pd(zfac));
+            }
             let vv0 = _mm256_load_pd(v0.add(m));
             let vw0 = _mm256_load_pd(w0.add(m));
             _mm256_store_pd(v1.add(m), _mm256_mul_pd(vdz, vv0));
@@ -107,7 +118,7 @@ impl Gravity {
     #[target_feature(enable = "avx2,fma")]
     #[inline]
     #[allow(clippy::too_many_arguments)]
-    unsafe fn legendre_row_k_avx2(
+    unsafe fn legendre_row_k_avx2<const ORDERED: bool>(
         k: usize,
         zfac: f64,
         rfac: f64,
@@ -140,6 +151,17 @@ impl Gravity {
 
         let mut m = 0usize;
         while m <= m_lim {
+            if ORDERED {
+                let twice_m = _mm256_add_pd(vbase, _mm256_set1_pd((2 * m) as f64));
+                vd = _mm256_mul_pd(
+                    _mm256_add_pd(twice_m, _mm256_set1_pd(two_k_m1)),
+                    _mm256_set1_pd(zk),
+                );
+                vd2 = _mm256_mul_pd(
+                    _mm256_add_pd(twice_m, _mm256_set1_pd(k_m1)),
+                    _mm256_set1_pd(rk),
+                );
+            }
             let vm1 = _mm256_load_pd(v_m1.add(m));
             let vm2 = _mm256_load_pd(v_m2.add(m));
             let wm1 = _mm256_load_pd(w_m1.add(m));
@@ -393,7 +415,7 @@ impl Gravity {
     }
 
     #[target_feature(enable = "avx2,fma")]
-    pub(super) unsafe fn accel_avx2_fma(
+    pub(super) unsafe fn accel_avx2_fma<const ORDERED: bool>(
         &self,
         pos: &Vector3,
         degree: usize,
@@ -444,9 +466,9 @@ impl Gravity {
             }
         }
         // Row 1 (k = 1)
-        Self::legendre_row1_avx2(zfac, m_lim(1), row_v(0), row_w(0), row_v(1), row_w(1));
+        Self::legendre_row1_avx2::<ORDERED>(zfac, m_lim(1), row_v(0), row_w(0), row_v(1), row_w(1));
         // Row 2 (k = 2)
-        Self::legendre_row_k_avx2(
+        Self::legendre_row_k_avx2::<ORDERED>(
             2,
             zfac,
             rfac,
@@ -491,33 +513,46 @@ impl Gravity {
 
             if m_hi >= 1 {
                 let f21 = ((k + 2) * (k + 1)) as f64;
-                Self::accel_m_range_avx2(
-                    1,
-                    m_hi,
-                    f1,
-                    f21,
-                    c_ptr,
-                    s_ptr,
-                    v0,
-                    w0,
-                    v1,
-                    w1,
-                    row_v(r2),
-                    row_w(r2),
-                    &mut vax,
-                    &mut vay,
-                    &mut vaz,
-                    &mut ax_m,
-                    &mut ay_m,
-                    &mut az,
-                );
+                if ORDERED {
+                    let [a, b, c, d, e] = ordered::sums::<true, false>(
+                        m_hi,
+                        (c_ptr.add(1), s_ptr.add(1)),
+                        (row_v(r2), row_w(r2)),
+                        (v0.add(2), w0.add(2)),
+                        (v1.add(1), w1.add(1)),
+                    );
+                    ax_m += f21.mul_add(a, -b);
+                    ay_m += f21.mul_add(c, d);
+                    az -= f1 * e;
+                } else {
+                    Self::accel_m_range_avx2(
+                        1,
+                        m_hi,
+                        f1,
+                        f21,
+                        c_ptr,
+                        s_ptr,
+                        v0,
+                        w0,
+                        v1,
+                        w1,
+                        row_v(r2),
+                        row_w(r2),
+                        &mut vax,
+                        &mut vay,
+                        &mut vaz,
+                        &mut ax_m,
+                        &mut ay_m,
+                        &mut az,
+                    );
+                }
             }
 
             if k < degree {
                 (r0, r1, r2) = (r1, r2, r0);
                 let next_r = k + 3;
                 if next_r <= max_r {
-                    Self::legendre_row_k_avx2(
+                    Self::legendre_row_k_avx2::<ORDERED>(
                         next_r,
                         zfac,
                         rfac,
@@ -533,17 +568,18 @@ impl Gravity {
             }
         }
 
-        ax_m += Self::hsum256_pd(vax);
-        ay_m += Self::hsum256_pd(vay);
-        az += Self::hsum256_pd(vaz);
-
+        if !ORDERED {
+            ax_m += Self::hsum256_pd(vax);
+            ay_m += Self::hsum256_pd(vay);
+            az += Self::hsum256_pd(vaz);
+        }
         let ax = ax0 + 0.5 * ax_m;
         let ay = ay0 + 0.5 * ay_m;
         numeris::vector![ax, ay, az] * self.gravity_constant / self.radius / self.radius
     }
 
     #[target_feature(enable = "avx2,fma")]
-    pub(super) unsafe fn accel_and_partials_avx2_fma(
+    pub(super) unsafe fn accel_and_partials_avx2_fma<const ORDERED: bool>(
         &self,
         pos: &Vector3,
         degree: usize,
@@ -593,10 +629,10 @@ impl Gravity {
                 *w0.add(m) = 0.0;
             }
         }
-        Self::legendre_row1_avx2(zfac, m_lim(1), row_v(0), row_w(0), row_v(1), row_w(1));
+        Self::legendre_row1_avx2::<ORDERED>(zfac, m_lim(1), row_v(0), row_w(0), row_v(1), row_w(1));
         let prefill_max = max_r.min(4);
         for r in 2..=prefill_max {
-            Self::legendre_row_k_avx2(
+            Self::legendre_row_k_avx2::<ORDERED>(
                 r,
                 zfac,
                 rfac,
@@ -673,10 +709,23 @@ impl Gravity {
                 let w3 = row_w(r3);
 
                 // Accel for m = 1..=m_hi
-                Self::accel_m_range_avx2(
-                    1, m_hi, f1, f21, c_ptr, s_ptr, v0, w0, v1, w1, v2, w2, &mut vax, &mut vay,
-                    &mut vaz, &mut ax_m, &mut ay_m, &mut az,
-                );
+                if ORDERED {
+                    let [a, b, c, d, e] = ordered::sums::<true, false>(
+                        m_hi,
+                        (c_ptr.add(1), s_ptr.add(1)),
+                        (row_v(r2), row_w(r2)),
+                        (v0.add(2), w0.add(2)),
+                        (v1.add(1), w1.add(1)),
+                    );
+                    ax_m += f21.mul_add(a, -b);
+                    ay_m += f21.mul_add(c, d);
+                    az -= f1 * e;
+                } else {
+                    Self::accel_m_range_avx2(
+                        1, m_hi, f1, f21, c_ptr, s_ptr, v0, w0, v1, w1, v2, w2, &mut vax, &mut vay,
+                        &mut vaz, &mut ax_m, &mut ay_m, &mut az,
+                    );
+                }
 
                 // Partials for m = 1
                 {
@@ -713,35 +762,60 @@ impl Gravity {
                 // Partials for m = 2..=m_hi (4-wide AVX2+FMA)
                 if m_hi >= 2 {
                     let f41 = (f1 + 3.0) * f31;
-                    Self::partials_m2_range_avx2(
-                        m_hi,
-                        f1,
-                        f21,
-                        f31,
-                        f41,
-                        c_ptr,
-                        s_ptr,
-                        v0,
-                        w0,
-                        v1,
-                        w1,
-                        v2,
-                        w2,
-                        v3,
-                        w3,
-                        row_v(r4),
-                        row_w(r4),
-                        &mut vdaxdx,
-                        &mut vdaxdy,
-                        &mut vdaxdz,
-                        &mut vdaydz,
-                        &mut vdazdz,
-                        &mut daxdx_m,
-                        &mut daxdy_m,
-                        &mut daxdz_m,
-                        &mut daydz_m,
-                        &mut dazdz,
-                    );
+                    if ORDERED {
+                        let coeff = (c_ptr.add(2), s_ptr.add(2));
+                        let mid = (v2.add(2).cast_const(), w2.add(2).cast_const());
+                        let [a, b, c, d, e] = ordered::sums::<true, true>(
+                            m_hi - 1,
+                            coeff,
+                            (row_v(r4), row_w(r4)),
+                            (v0.add(4), w0.add(4)),
+                            mid,
+                        );
+                        let dz = f21 * e;
+                        dazdz += dz;
+                        daxdx_m += f41.mul_add(a, 2.0f64.mul_add(-dz, b));
+                        daxdy_m += f41.mul_add(c, d);
+                        let [a, b, c, d, _] = ordered::sums::<false, true>(
+                            m_hi - 1,
+                            coeff,
+                            (v3.add(1), w3.add(1)),
+                            (v1.add(3), w1.add(3)),
+                            mid,
+                        );
+                        daxdz_m += f1.mul_add(b, -(f31 * a));
+                        daydz_m += f1.mul_add(d, f31 * c);
+                    } else {
+                        Self::partials_m2_range_avx2(
+                            m_hi,
+                            f1,
+                            f21,
+                            f31,
+                            f41,
+                            c_ptr,
+                            s_ptr,
+                            v0,
+                            w0,
+                            v1,
+                            w1,
+                            v2,
+                            w2,
+                            v3,
+                            w3,
+                            row_v(r4),
+                            row_w(r4),
+                            &mut vdaxdx,
+                            &mut vdaxdy,
+                            &mut vdaxdz,
+                            &mut vdaydz,
+                            &mut vdazdz,
+                            &mut daxdx_m,
+                            &mut daxdy_m,
+                            &mut daxdz_m,
+                            &mut daydz_m,
+                            &mut dazdz,
+                        );
+                    }
                 }
             }
 
@@ -749,7 +823,7 @@ impl Gravity {
                 (r0, r1, r2, r3, r4) = (r1, r2, r3, r4, r0);
                 let next_r = k + 5;
                 if next_r <= max_r {
-                    Self::legendre_row_k_avx2(
+                    Self::legendre_row_k_avx2::<ORDERED>(
                         next_r,
                         zfac,
                         rfac,
@@ -765,16 +839,17 @@ impl Gravity {
             }
         }
 
-        ax_m += Self::hsum256_pd(vax);
-        ay_m += Self::hsum256_pd(vay);
-        az += Self::hsum256_pd(vaz);
+        if !ORDERED {
+            ax_m += Self::hsum256_pd(vax);
+            ay_m += Self::hsum256_pd(vay);
+            az += Self::hsum256_pd(vaz);
 
-        daxdx_m += Self::hsum256_pd(vdaxdx);
-        daxdy_m += Self::hsum256_pd(vdaxdy);
-        daxdz_m += Self::hsum256_pd(vdaxdz);
-        daydz_m += Self::hsum256_pd(vdaydz);
-        dazdz += Self::hsum256_pd(vdazdz);
-
+            daxdx_m += Self::hsum256_pd(vdaxdx);
+            daxdy_m += Self::hsum256_pd(vdaxdy);
+            daxdz_m += Self::hsum256_pd(vdaxdz);
+            daydz_m += Self::hsum256_pd(vdaydz);
+            dazdz += Self::hsum256_pd(vdazdz);
+        }
         let ax = ax0 + 0.5 * ax_m;
         let ay = ay0 + 0.5 * ay_m;
         let accel =
