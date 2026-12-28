@@ -4,18 +4,27 @@ hide:
   - toc
 ---
 
+<div class="satkit-hero" markdown="1">
+<div markdown="1">
+
 # SatKit
 
 **Satellite astrodynamics for Rust and Python** · [Version @SATKIT_VERSION@](migration.md)
 
 SatKit is a toolkit for high-accuracy orbital dynamics, written in Rust with native Python bindings. The Python interface accepts NumPy arrays and runs the numerical calculations in compiled Rust.
 
+[Python quick start](getting-started/quickstart.md){ .md-button .md-button--primary }
+[Rust quick start](getting-started/rust.md){ .md-button }
+
+</div>
+
+--8<-- "docs/includes/orbits.svg"
+
+</div>
+
 It includes a high-precision [numerical orbit propagator](guide/forces.md) with detailed force models for Earth’s gravity, atmospheric drag, solar radiation pressure, third-body gravity, solid Earth tides, and relativistic effects. It provides full-fidelity [coordinate transformations](tutorials/coordinate-frames.py) following the IERS 2010 Conventions, a dedicated time system supporting UTC, TAI, TT, TDB, UT1, and GPS, and standard SGP4 propagation of TLEs and OMMs.
 
 Additional capabilities include orbit determination, maneuver modeling, covariance propagation, planetary ephemerides, and Lambert targeting.
-
-[Python quick start](getting-started/quickstart.md){ .md-button .md-button--primary }
-[Rust quick start](getting-started/rust.md){ .md-button }
 
 ## What would you like to do?
 

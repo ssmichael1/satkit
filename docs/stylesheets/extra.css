@@ -139,20 +139,52 @@
 }
 
 /* Keep the landing page readable when both sidebars are hidden. */
-.md-content__inner:has(> h1#satkit) {
+.md-content__inner:has(> .satkit-hero) {
     max-width: 52rem;
     margin-inline: auto;
     padding-inline: 1rem;
 }
-.md-content__inner:has(> h1#satkit) h1 {
+.md-content__inner:has(> .satkit-hero) h1 {
     color: var(--md-default-fg-color);
     font-size: clamp(2rem, 5vw, 2.6rem);
     font-weight: 700;
     letter-spacing: -0.04em;
     margin-bottom: 0.35rem;
 }
-.md-content__inner:has(> h1#satkit) h1 + p {
+.md-content__inner:has(> .satkit-hero) h1 + p {
     margin-top: 0;
+}
+.satkit-hero {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    align-items: center;
+    gap: 1rem;
+}
+.orbit-illustration {
+    --globe-light: #f8fcff;
+    --globe-shadow: #cde8fa;
+    --orbit-blue: #3158b6;
+    --orbit-teal: #00877e;
+    --orbit-cyan: #008bc3;
+    width: 100%;
+    display: block;
+}
+[data-md-color-scheme="slate"] .orbit-illustration {
+    --globe-light: #1e3853;
+    --globe-shadow: #101b31;
+    --orbit-blue: #99afff;
+    --orbit-teal: #55e6bf;
+    --orbit-cyan: #56ceff;
+}
+@media (max-width: 52em) {
+    .satkit-hero {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+    .satkit-hero .orbit-illustration {
+        max-width: 14rem;
+        margin: auto;
+    }
 }
 .md-typeset .grid.cards .twemoji {
     font-size: 1rem;
