@@ -171,6 +171,13 @@ jobs:
       - name: Satkit data and test vectors
         uses: ./.github/actions/satkit-data
 
+      # Keep the optimized test profile and debug assertions. Omitting
+      # debug info speeds up Windows builds but limits backtrace detail.
+      - name: Disable Windows Rust test debug info
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo "CARGO_PROFILE_TEST_DEBUG=0" >> "$GITHUB_ENV"
+
       # One cache per job and OS, keyed on the rustc version and Cargo.lock
       # (a toolchain bump re-saves instead of restoring stale artifacts), with
       # the workspace's own crates pruned before saving. Saved from main only:
@@ -178,6 +185,7 @@ jobs:
       - name: Cargo Cache
         uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ runner.os == 'Windows' && 'test-debug-0' || '' }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Test
