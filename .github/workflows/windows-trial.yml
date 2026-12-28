@@ -1,0 +1,58 @@
+name: Windows compilation trial
+on:
+  push:
+    branches: [experiment/windows-ci-321]
+permissions:
+  contents: read
+jobs:
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.89.0"
+      - run: cargo check --locked -p satkit --lib
+  windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { lto: thin, units: 1 }
+          - { lto: "false", units: 16 }
+    env:
+      SATKIT_DATA: astro-data
+      SATKIT_TESTVEC_ROOT: satkit-testvecs
+      HYPOTHESIS_PROFILE: ci
+      CARGO_PROFILE_RELEASE_LTO: ${{ matrix.lto }}
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ matrix.units }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: ./.github/actions/satkit-data
+      - name: Clean install
+        run: pip install -v -e ".[test]"
+      - name: Rebuild 1
+        run: |
+          touch src/lib.rs python/src/lib.rs
+          pip install -v -e ".[test]"
+      - name: Rebuild 2
+        run: |
+          touch src/lib.rs python/src/lib.rs
+          pip install -v -e ".[test]"
+      - name: Test
+        run: pytest python/test/
+      - name: Offline
+        env:
+          SATKIT_DATA: ${{ runner.temp }}/satkit-empty-data
+          SATKIT_OFFLINE: "1"
+        run: |
+          mkdir -p "$SATKIT_DATA"
+          pytest python/test/test_offline.py -v
