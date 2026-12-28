@@ -729,17 +729,24 @@ fn state_transform_batch(
                 n
             );
         }
-        let (pa, va) = (parr, varr);
-        let mut pout = Vec::with_capacity(n * 3);
-        let mut vout = Vec::with_capacity(n * 3);
-        for i in 0..n {
-            let p = Vector3::from_array([pa[(i, 0)], pa[(i, 1)], pa[(i, 2)]]);
-            let v = Vector3::from_array([va[(i, 0)], va[(i, 1)], va[(i, 2)]]);
-            let (po, vo) = cfunc(&p, &v, &tm[i]);
-            pout.extend_from_slice(po.as_slice());
-            vout.extend_from_slice(vo.as_slice());
-        }
         let py = pos.py();
+        // Copy in logical order while attached, then reuse these owned
+        // buffers as outputs. NumPy views may be strided or aliased.
+        let mut pout: Vec<_> = parr.iter().copied().collect();
+        let mut vout: Vec<_> = varr.iter().copied().collect();
+        py.detach(|| {
+            for ((p, v), t) in pout
+                .as_chunks_mut::<3>()
+                .0
+                .iter_mut()
+                .zip(vout.as_chunks_mut::<3>().0.iter_mut())
+                .zip(&tm)
+            {
+                let (po, vo) = cfunc(&Vector3::from_array(*p), &Vector3::from_array(*v), t);
+                p.copy_from_slice(po.as_slice());
+                v.copy_from_slice(vo.as_slice());
+            }
+        });
         return Ok((
             np::PyArray1::from_vec(py, pout)
                 .reshape([n, 3])?
@@ -867,11 +874,6 @@ pub(crate) fn transform_rows(
     if is_orbit_frame(from) || is_orbit_frame(to) {
         bail!("transform_state does not support orbit-dependent frames {from} -> {to}");
     }
-    let transform = if approximate {
-        ft::transform_state_approx::<Instant>
-    } else {
-        ft::transform_state::<Instant>
-    };
     if times.is_empty() || pos.is_empty() {
         // Validate the frame pair even when there are no states to transform.
         if approximate
@@ -882,22 +884,20 @@ pub(crate) fn transform_rows(
         }
         return Ok(());
     }
-    for ((p, v), t) in pos
-        .as_chunks_mut::<3>()
-        .0
-        .iter_mut()
-        .zip(vel.as_chunks_mut::<3>().0.iter_mut())
-        .zip(times.iter().cycle())
-    {
-        let (po, vo) = transform(
-            from,
-            to,
-            t,
-            &Vector3::from_slice(p),
-            &Vector3::from_slice(v),
-        )?;
-        p.copy_from_slice(po.as_slice());
-        v.copy_from_slice(vo.as_slice());
+    let positions = pos.as_chunks_mut::<3>().0;
+    let velocities = vel.as_chunks_mut::<3>().0;
+    // Satellite-major storage. Visit all satellites at one epoch before
+    // computing the next rotation, without allocating a time-sized cache.
+    for (epoch, t) in times.iter().enumerate() {
+        let transform = ft::prepare_state_transform(from, to, t, approximate)?;
+        for row in (epoch..positions.len()).step_by(times.len()) {
+            let (p, v) = transform.apply(
+                Vector3::from_array(positions[row]),
+                Vector3::from_array(velocities[row]),
+            );
+            positions[row].copy_from_slice(p.as_slice());
+            velocities[row].copy_from_slice(v.as_slice());
+        }
     }
     Ok(())
 }

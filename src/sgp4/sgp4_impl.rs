@@ -183,6 +183,32 @@ pub fn sgp4_full<T: TimeLike>(
     gravconst: GravConst,
     opsmode: OpsMode,
 ) -> super::Result<SGP4State> {
+    let n = tm.len();
+    let mut pos = Vec::with_capacity(3 * n);
+    let mut vel = Vec::with_capacity(3 * n);
+    let mut errcode = Vec::with_capacity(n);
+    sgp4_full_into(sgp4source, tm, gravconst, opsmode, |r, v, e| {
+        pos.extend(r);
+        vel.extend(v);
+        errcode.push(e);
+    })?;
+    Ok(SGP4State {
+        pos: DMatrix::from_vec(3, n, pos),
+        vel: DMatrix::from_vec(3, n, vel),
+        errcode,
+    })
+}
+
+/// Stream SI states into the caller's buffers. Initialization errors occur
+/// before the first write, even for an empty time grid.
+#[doc(hidden)]
+pub fn sgp4_full_into<T: TimeLike>(
+    sgp4source: &mut impl SGP4Source,
+    tm: &[T],
+    gravconst: GravConst,
+    opsmode: OpsMode,
+    mut emit: impl FnMut([f64; 3], [f64; 3], SGP4Error),
+) -> super::Result<()> {
     // Always rebuild the init arguments (cheap): they are the cache key, and
     // this re-applies the source's validation (e.g. SGP4-XP rejection) after
     // its elements were edited.
@@ -217,39 +243,19 @@ pub fn sgp4_full<T: TimeLike>(
         .as_mut()
         .expect("satrec initialized");
 
-    let n = tm.len();
-    let mut rarr = DMatrix::<f64>::zeros(3, n);
-    let mut varr = DMatrix::<f64>::zeros(3, n);
-    let mut earr = Vec::<SGP4Error>::with_capacity(n);
-
-    for (pos, thetime) in tm.iter().enumerate() {
+    for thetime in tm {
         let tsince = (thetime.as_instant() - epoch).as_days() * 1440.0;
-
         match sgp4_lowlevel(s, tsince) {
-            Ok((r, v)) => {
-                for i in 0..3 {
-                    rarr[(i, pos)] = r[i];
-                    varr[(i, pos)] = v[i];
-                }
-                earr.push(SGP4Error::SGP4Success)
-            }
-            Err(e) => {
-                // Leave the failed columns as NaN rather than zero: a zeroed
-                // column reads as a valid position at Earth's center to any
-                // caller that forgets to inspect `errcode`.
-                for i in 0..3 {
-                    rarr[(i, pos)] = f64::NAN;
-                    varr[(i, pos)] = f64::NAN;
-                }
-                earr.push(e.into())
-            }
+            Ok((r, v)) => emit(
+                r.map(|x| x * 1e3),
+                v.map(|x| x * 1e3),
+                SGP4Error::SGP4Success,
+            ),
+            // Failed states must never look like positions at Earth's center.
+            Err(e) => emit([f64::NAN; 3], [f64::NAN; 3], e.into()),
         }
     }
-    Ok(SGP4State {
-        pos: rarr * 1.0e3,
-        vel: varr * 1.0e3,
-        errcode: earr,
-    })
+    Ok(())
 }
 
 #[cfg(test)]

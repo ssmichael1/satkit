@@ -269,38 +269,54 @@ fn init_error_code(e: &psgp4::Error) -> i32 {
     }
 }
 
-/// One element set's positions and velocities (column-major 3×N, as in
-/// `SGP4State`) and integer error codes at `ntimes` times. A set that failed
-/// to initialize is NaN at every time, with its init error code.
-type Flat = (Vec<f64>, Vec<f64>, Vec<i32>);
+/// Satellite-major buffers transferred directly to NumPy.
+struct Flat {
+    pos: Vec<f64>,
+    vel: Vec<f64>,
+    codes: Option<Vec<i32>>,
+}
 
-/// Takes the result by value so the position and velocity buffers are moved
-/// out, not copied.
-fn flatten(res: std::result::Result<psgp4::SGP4State, psgp4::Error>, ntimes: usize) -> Flat {
-    match res {
-        Ok(states) => (
-            states.pos.into_vec(),
-            states.vel.into_vec(),
-            states.errcode.iter().map(|&x| x as i32).collect(),
-        ),
-        Err(e) => (
-            vec![f64::NAN; 3 * ntimes],
-            vec![f64::NAN; 3 * ntimes],
-            vec![init_error_code(&e); ntimes],
-        ),
+impl Flat {
+    fn new(n: usize, errflag: bool) -> Self {
+        Self {
+            pos: Vec::with_capacity(3 * n),
+            vel: Vec::with_capacity(3 * n),
+            codes: errflag.then(|| Vec::with_capacity(n)),
+        }
+    }
+
+    fn append(
+        &mut self,
+        src: &mut impl psgp4::SGP4Source,
+        times: &[satkit::Instant],
+        gc: psgp4::GravConst,
+        om: psgp4::OpsMode,
+    ) -> psgp4::Result<()> {
+        let result = psgp4::sgp4_full_into(src, times, gc, om, |p, v, e| {
+            self.pos.extend(p);
+            self.vel.extend(v);
+            if let Some(codes) = &mut self.codes {
+                codes.push(e as i32);
+            }
+        });
+        if let Err(e) = result {
+            let Some(codes) = &mut self.codes else {
+                return Err(e);
+            };
+            // An initialization error invalidates this whole satellite.
+            self.pos.resize(self.pos.len() + 3 * times.len(), f64::NAN);
+            self.vel.resize(self.vel.len() + 3 * times.len(), f64::NAN);
+            codes.resize(codes.len() + times.len(), init_error_code(&e));
+        }
+        Ok(())
     }
 }
 
-/// Pack positions, velocities and (optionally) error codes, flattened as in
-/// [`flatten`] and concatenated over element sets, into the Python return
-/// tuple, with `dims` the shape of the position and velocity arrays and
-/// `edims` that of the error array.
 fn pack_sgp4_result(
     py: Python,
     mut flat: Flat,
     times: &[satkit::Instant],
     frame: Frame,
-    errflag: bool,
     dims: Vec<usize>,
     edims: Vec<usize>,
 ) -> Result<Py<PyAny>> {
@@ -310,21 +326,22 @@ fn pack_sgp4_result(
                 Frame::TEME,
                 frame,
                 times,
-                &mut flat.0,
-                &mut flat.1,
+                &mut flat.pos,
+                &mut flat.vel,
                 false,
             )
         })?;
     }
-    let (pos, vel, codes) = flat;
+    let Flat { pos, vel, codes } = flat;
     // ndarray is row-major while numeris/numpy are column-major, so the
     // column-major 3×N blocks read as (N, 3) rows.
     let pos = PyArray1::from_vec(py, pos).reshape(dims.clone())?;
     let vel = PyArray1::from_vec(py, vel).reshape(dims.clone())?;
-    if !errflag {
-        Ok((pos, vel).into_py_any(py)?)
-    } else {
-        Ok((pos, vel, PyArray1::from_vec(py, codes).reshape(edims)?).into_py_any(py)?)
+    match codes {
+        None => Ok((pos, vel).into_py_any(py)?),
+        Some(codes) => {
+            Ok((pos, vel, PyArray1::from_vec(py, codes).reshape(edims)?).into_py_any(py)?)
+        }
     }
 }
 
@@ -381,17 +398,13 @@ fn sgp4_one(
         times: tmvec,
         scalar: time_scalar,
     } = time_input(time)?;
-    let res = py.detach(|| psgp4::sgp4_full(src, tmvec.as_slice(), gravconst, opsmode));
-    if !errflag {
-        if let Err(e) = res {
-            return Err(e.into());
-        }
-    }
+    let mut flat = Flat::new(tmvec.len(), errflag);
+    py.detach(|| flat.append(src, &tmvec, gravconst, opsmode))?;
     // (3,) for a single time; (N, 3) for a list / array of N times,
     // including N = 1. The error array is (N,) either way.
     let n = tmvec.len();
     let dims = if time_scalar { vec![3] } else { vec![n, 3] };
-    pack_sgp4_result(py, flatten(res, n), &tmvec, frame, errflag, dims, vec![n])
+    pack_sgp4_result(py, flat, &tmvec, frame, dims, vec![n])
 }
 
 crate::arg_extractor!(pub(crate) gravconst_arg: GravConst, |e| {
@@ -619,64 +632,43 @@ pub fn sgp4(
         // this called the default-config `sgp4`, silently ignoring them).
         // Each element set's result is kept separately (see `sgp4_one` for
         // how one that fails to initialize is reported).
-        let (gc, om) = (gravconst, opsmode);
-        let results: Vec<std::result::Result<psgp4::SGP4State, psgp4::Error>> =
-            tle.py().detach(|| {
-                sources
-                    .iter_mut()
-                    .map(|src| match src {
-                        Sgp4Source::Tle(_, rtle, _) => {
-                            psgp4::sgp4_full(rtle.as_mut(), tmarray.as_slice(), gc, om)
-                        }
-                        Sgp4Source::Omm(omm) => {
-                            psgp4::sgp4_full(omm.as_mut(), tmarray.as_slice(), gc, om)
-                        }
-                    })
-                    .collect()
-            });
+        let ntimes = tmarray.len();
+        let ntles = sources.len();
+        let mut flat = Flat::new(ntles * ntimes, errflag);
+        // Finish every source so cache writeback remains independent of
+        // which satellite first failed to initialize.
+        let failure = py.detach(|| {
+            let mut first = None;
+            for (i, src) in sources.iter_mut().enumerate() {
+                let result = match src {
+                    Sgp4Source::Tle(_, tle, _) => {
+                        flat.append(tle.as_mut(), &tmarray, gravconst, opsmode)
+                    }
+                    Sgp4Source::Omm(omm) => flat.append(omm.as_mut(), &tmarray, gravconst, opsmode),
+                };
+                if let Err(e) = result {
+                    first.get_or_insert((i, e));
+                }
+            }
+            first
+        });
 
-        // Write the TLEs back to preserve their cached SGP4 init state
         for src in sources {
             if let Sgp4Source::Tle(pytle, rtle, snapshot) = src {
                 write_back_tle(pytle.bind(py), &snapshot, *rtle);
             }
         }
 
-        if !errflag {
-            if let Some((i, e)) = results
-                .iter()
-                .enumerate()
-                .find_map(|(i, r)| r.as_ref().err().map(|e| (i, e)))
-            {
-                bail!("element set {i} of the list: {e}");
-            }
+        if let Some((i, e)) = failure {
+            bail!("element set {i} of the list: {e}");
         }
 
-        let ntimes = tmarray.len();
-        // The TLEs actually propagated (the Python list could have been
-        // changed by another thread while the GIL was released)
-        let ntles = results.len();
-        let mut flat: Flat = (
-            Vec::with_capacity(ntles * ntimes * 3),
-            Vec::with_capacity(ntles * ntimes * 3),
-            Vec::with_capacity(ntles * ntimes),
-        );
-        for res in results {
-            let (p, v, e) = flatten(res, ntimes);
-            flat.0.extend(p);
-            flat.1.extend(v);
-            flat.2.extend(e);
-        }
-
-        // A list of TLEs always keeps its TLE axis, including a one-element
-        // or empty list ("list in, list out", as for the time axis); only a
-        // scalar time drops the time axis. Empty inputs give empty arrays.
         let (dims, edims) = if time_scalar {
             (vec![ntles, 3], vec![ntles])
         } else {
             (vec![ntles, ntimes, 3], vec![ntles, ntimes])
         };
-        pack_sgp4_result(py, flat, &tmarray, frame, errflag, dims, edims)
+        pack_sgp4_result(py, flat, &tmarray, frame, dims, edims)
     } else {
         Err(pyo3::exceptions::PyTypeError::new_err(format!(
             "tle must be a TLE, an OMM dict or a list of them, not {}",

@@ -528,11 +528,13 @@ impl PySatState {
             crate::pypropagate::check_position(&self.0.pv.as_slice()[0..3])?;
         }
 
-        let res = self.0.propagate(
-            &time,
-            propsettings.as_ref(),
-            satproperties.as_ref().map(SatPropsArg::as_dyn),
-        );
+        let res = timedur.py().detach(|| {
+            self.0.propagate(
+                &time,
+                propsettings.as_ref(),
+                satproperties.as_ref().map(SatPropsArg::as_dyn),
+            )
+        });
         // An exception raised by a satproperties subclass comes first: the
         // propagation it interrupted is not a result
         if let Some(p) = &satproperties {
