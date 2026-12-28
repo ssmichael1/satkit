@@ -218,7 +218,8 @@ export SATKIT_DATA=astro-data SATKIT_TESTVEC_ROOT=satkit-testvecs
 ```
 
 ```bash
-cargo test --features chrono         # the full Rust suite, as CI runs it
+# Full Rust suite with all three nalgebra adapters, as in CI
+cargo test --features chrono,jiff,nalgebra,mint,nalgebra-033,nalgebra-034
 cargo test --test gmat_regression    # one integration-test file
 cargo test <name> -- --nocapture     # tests whose name contains <name>, with output
 
@@ -233,15 +234,21 @@ trajectories are checked in.
 
 ## Continuous Integration
 
-Every pull request runs the Build workflow (`.github/workflows/build.yml`):
+Code changes run the Build workflow (`.github/workflows/build.yml`):
 
 - **rustfmt** and **clippy** (warnings are errors)
 - **cargo deny**: RustSec advisories, dependency licences and sources (`deny.toml`)
 - **sdist**: builds the source distribution and installs from it
 - **Rust tests** on Linux, macOS and Windows, plus an offline run with an empty data directory, and `cargo doc`
-- **Python tests** (Python 3.13): the full `pytest` suite, including the documentation and docstring examples, an offline smoke test, and stubtest
+- **Python tests** on Linux, macOS and Windows: the full `pytest` suite, including the documentation and docstring examples, an offline smoke test, and stubtest on Linux 3.13
 
-The docs site is rebuilt from `main`; a weekly schedule runs `cargo audit` and
+Docs check runs the Python examples and builds the site with tutorials on PRs
+that change the docs, README, embedded Rust examples, package metadata,
+Python package sources or stubs, or docs tooling. Changes confined to the
+docs, README or docs tooling skip Build. A changelog entry alone triggers
+neither workflow.
+
+The docs site is rebuilt from `main` on release. A weekly schedule runs `cargo audit` and
 a deep property-test pass; release builds smoke-test each wheel (3.11–3.15).
 Ensure all CI checks pass before requesting review.
 

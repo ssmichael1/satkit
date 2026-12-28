@@ -21,6 +21,9 @@ on:
       - "LICENSE*"
       - "recipes/**"
       - ".github/workflows/docs.yml"
+      - ".github/workflows/docs-check.yml"
+      - "tools/docs_version.py"
+      - "tools/griffe_overloads.py"
   pull_request:
     branches:
       - "**"
@@ -36,6 +39,9 @@ on:
       - "LICENSE*"
       - "recipes/**"
       - ".github/workflows/docs.yml"
+      - ".github/workflows/docs-check.yml"
+      - "tools/docs_version.py"
+      - "tools/griffe_overloads.py"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -154,6 +160,9 @@ jobs:
     env:
       SATKIT_DATA: astro-data
       SATKIT_TESTVEC_ROOT: satkit-testvecs
+      # nalgebra selects 0.35. Run all three adapters in the main suite and
+      # reuse its test binaries for the offline and DE421 checks.
+      SATKIT_TEST_FEATURES: chrono,jiff,nalgebra,mint,nalgebra-033,nalgebra-034
 
     steps:
       - uses: actions/checkout@v7
@@ -172,10 +181,20 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Test
-        run: cargo test --features chrono,jiff,nalgebra,mint
+        run: cargo test --features "${{ env.SATKIT_TEST_FEATURES }}"
 
-      - name: Test all nalgebra adapters together
-        run: cargo test --features nalgebra-033,nalgebra-034,nalgebra-035 --test nalgebra_interop
+      # What works with NO data directory and NO network: the compiled-in
+      # IERS tables and gravity models, SGP4, time, Kepler, Lambert — and a
+      # missing ephemeris must be a typed error, not a hang or a download.
+      - name: Test (offline, empty data directory)
+        shell: bash
+        env:
+          SATKIT_DATA: ${{ runner.temp }}/satkit-empty-data
+          SATKIT_OFFLINE: "1"
+        run: |
+          mkdir -p "$SATKIT_DATA"
+          cargo test --features "$SATKIT_TEST_FEATURES" --lib offline_
+          cargo test --features "$SATKIT_TEST_FEATURES" --test offline_smoke
 
       # The build without the default features (no downloader, no OMM XML)
       # must pass its own unit tests, not just compile.
@@ -192,23 +211,10 @@ jobs:
         run: |
           d="$SATKIT_TESTVEC_ROOT/jplephem"
           if [ -f "$d/lnxp1900p2053.421" ] && [ -f "$d/testpo.421" ]; then
-            cargo test --features chrono,jiff --test jplephem_de421_testpo -- --ignored
+            cargo test --features "$SATKIT_TEST_FEATURES" --test jplephem_de421_testpo -- --ignored
           else
             echo "::warning title=DE421 test not run::jplephem/lnxp1900p2053.421 and jplephem/testpo.421 are not in the test-vector bucket; tests/jplephem_de421_testpo.rs stays ignored until they are uploaded and listed in files.json."
           fi
-
-      # What works with NO data directory and NO network: the compiled-in
-      # IERS tables and gravity models, SGP4, time, Kepler, Lambert — and a
-      # missing ephemeris must be a typed error, not a hang or a download.
-      - name: Test (offline, empty data directory)
-        shell: bash
-        env:
-          SATKIT_DATA: ${{ runner.temp }}/satkit-empty-data
-          SATKIT_OFFLINE: "1"
-        run: |
-          mkdir -p "$SATKIT_DATA"
-          cargo test --features chrono,jiff --lib offline_
-          cargo test --features chrono,jiff --test offline_smoke
 
       - name: Doc
         # Identical output on every OS; once is enough.
