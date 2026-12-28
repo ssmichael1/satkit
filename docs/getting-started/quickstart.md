@@ -47,9 +47,9 @@ A two-line element set (TLE) is propagated with SGP4. The result is in **meters*
 ```python
 tle = sk.TLE.from_lines([
     "ISS (ZARYA)",
-    "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9003",
-    "2 25544  51.6432 351.4697 0007417 130.5364 329.6482 15.48915330299357",
-])[0]
+    "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9009",
+    "2 25544  51.6432 351.4697 0007417 130.5364 329.6482 15.48915330299350",
+], check_checksum=True)[0]
 
 # One orbit at one-minute steps
 times = [tle.epoch + sk.duration.from_minutes(m) for m in range(96)]

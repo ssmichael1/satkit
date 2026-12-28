@@ -37,7 +37,7 @@ satkit = { version = "0.25", default-features = false, features = ["omm-xml"] }
 
 ## Data files
 
-The IERS nutation tables and the gravity models are compiled in, so time scales, SGP4, Kepler and Lambert, gravity, and the precession–nutation part of the frame chain work with no files and no network. The JPL ephemeris (for the Sun and Moon in the numerical propagator, and planetary positions) is downloaded on first use; the Earth orientation and space-weather tables are downloaded on first use and refreshed by [`utils::update_datafiles`](https://docs.rs/satkit/latest/satkit/utils/update_data/fn.update_datafiles.html):
+The IERS nutation tables and the gravity models are compiled in, so time conversions other than UT1, SGP4, Kepler and Lambert, gravity, and the precession–nutation part of the frame chain work with no files and no network. The JPL ephemeris (for the Sun and Moon in the numerical propagator, and planetary positions) is downloaded on first use; the Earth orientation and space-weather tables are downloaded on first use and refreshed by [`utils::update_datafiles`](https://docs.rs/satkit/latest/satkit/utils/update_data/fn.update_datafiles.html): UT1 uses Earth orientation data and falls back to UTC if the table is unavailable.
 
 ```rust
 // Download anything missing and refresh the Earth orientation and

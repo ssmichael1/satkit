@@ -89,9 +89,12 @@ coord = [sk.itrfcoord(x) for x in pITRF]
 # %%
 import satkit as sk
 import numpy as np
+from pathlib import Path
 import matplotlib.pyplot as plt
-import scienceplots  # noqa: F401
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
+
+if Path("../satkit.mplstyle").is_file():
+    import scienceplots  # register the documentation styles
+    plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 # %config InlineBackend.figure_formats = ['svg']
 import warnings
 warnings.filterwarnings("ignore", "Downloading")

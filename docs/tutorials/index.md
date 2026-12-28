@@ -1,6 +1,8 @@
 # Tutorials
 
-Worked examples for the `satkit` Python package, organized from foundational concepts to applications. Each tutorial is a notebook, executed when the site is built, and its source can be downloaded from its page: a Python script with `# %%` cell markers, which runs as it is and which VS Code, PyCharm, Spyder and Jupyter (with [Jupytext](https://jupytext.readthedocs.io)) open as a notebook. New to the package? Start with the [Quick Start](../getting-started/quickstart.md) and [Units and Conventions](../getting-started/conventions.md).
+Worked examples for the `satkit` Python package, organized from foundational concepts to applications. Each tutorial is a notebook, executed when the site is built, and its source can be downloaded from its page: a Python script with `# %%` cell markers, which VS Code, PyCharm, Spyder and Jupyter (with [Jupytext](https://jupytext.readthedocs.io)) open as a notebook. New to the package? Start with the [Quick Start](../getting-started/quickstart.md) and [Units and Conventions](../getting-started/conventions.md).
+
+To run a downloaded script, install SatKit and the packages it imports. For all tutorials, run `python -m pip install satkit matplotlib cartopy certifi pandas scipy requests`. The plots use Matplotlib defaults outside the documentation tree. The GPS and ECOM examples also download precise orbit files on first use.
 
 The models and algorithms behind the examples are described under [Concepts](../guide/index.md); each section below names its background pages.
 

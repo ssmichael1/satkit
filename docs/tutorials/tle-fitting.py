@@ -93,9 +93,12 @@ pdiff = np.array([np.linalg.norm(p) for p in pdiff])
 
 
 # Plot position errors
+from pathlib import Path
 import matplotlib.pyplot as plt
-import scienceplots  # noqa: F401
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
+
+if Path("../satkit.mplstyle").is_file():
+    import scienceplots  # register the documentation styles
+    plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 # %config InlineBackend.figure_formats = ['svg']
 
 fig, ax = plt.subplots(figsize=(10, 5))

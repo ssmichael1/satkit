@@ -19,9 +19,12 @@
 # `sk.lambert(r1, r2, tof)` takes the two positions in meters and the time of flight (seconds, a `satkit.duration` or a `timedelta`) and returns a list of `(v1, v2)` velocity pairs in m/s. The first pair is the zero-revolution transfer; any further pairs are multi-revolution solutions. The gravitational parameter defaults to the Earth's and is set with `mu=`, and `prograde=False` selects the retrograde transfer. The algorithm is described in [Lambert's Problem](../../guide/lambert/).
 
 # %%
+from pathlib import Path
 import matplotlib.pyplot as plt
-import scienceplots  # noqa: F401
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
+
+if Path("../satkit.mplstyle").is_file():
+    import scienceplots  # register the documentation styles
+    plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 # %config InlineBackend.figure_formats = ['svg']
 
 import satkit as sk

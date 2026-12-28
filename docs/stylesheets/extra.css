@@ -8,10 +8,10 @@
     --md-primary-fg-color: #1a2744;
     --md-primary-fg-color--light: #2d3f66;
     --md-primary-fg-color--dark: #0f1a33;
-    --md-accent-fg-color: #0891b2;
+    --md-accent-fg-color: #0e7490;
     --md-default-bg-color: #fafbfc;
     --md-default-fg-color--light: #475569;
-    --md-typeset-a-color: #0891b2;
+    --md-typeset-a-color: #0e7490;
 }
 
 /* Cool code block backgrounds — light mode */
@@ -23,7 +23,7 @@
 /* Admonition accent — light mode */
 [data-md-color-scheme="default"] .md-typeset .admonition,
 [data-md-color-scheme="default"] .md-typeset details {
-    border-color: #0891b2;
+    border-color: #0e7490;
 }
 
 /* "Deep Space" palette — dark mode */

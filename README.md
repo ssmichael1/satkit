@@ -34,7 +34,7 @@ pip install satkit
 
 Pre-built wheels are available for Linux (x86_64, aarch64), macOS (Apple silicon), and Windows (x86_64) on Python 3.11--3.15; Intel Macs build from source (`pip install --no-binary satkit satkit`) or use conda-forge.
 
-The IERS nutation tables and gravity models are compiled in, so gravity, SGP4 and time work with no data files. The JPL ephemeris downloads on first use, and Earth orientation and space weather are fetched on first use and refreshed with `satkit.utils.update_datafiles()`. See [Data Files](https://satkit.dev/getting-started/datafiles/) for directories and offline use.
+The IERS nutation tables and gravity models are compiled in, so the bundled gravity models, SGP4 and most time conversions work offline. UT1 uses Earth orientation data and falls back to UTC when the table is unavailable. The JPL ephemeris downloads on first use, and Earth orientation and space weather are fetched on first use and refreshed with `satkit.utils.update_datafiles()`. See [Data Files](https://satkit.dev/getting-started/datafiles/) for directories and offline use.
 
 ## Quick Examples
 
@@ -45,14 +45,16 @@ import satkit as sk
 
 tle = sk.TLE.from_lines([
     "ISS (ZARYA)",
-    "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9003",
-    "2 25544  51.6432 351.4697 0007417 130.5364 329.6482 15.48915330299357"
-])[0]
+    "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9009",
+    "2 25544  51.6432 351.4697 0007417 130.5364 329.6482 15.48915330299350"
+], check_checksum=True)[0]
 
 pos, vel = sk.sgp4(tle, sk.time(2024, 1, 2))
 ```
 
-### High-precision propagation (Python)
+### Numerical propagation (Python)
+
+This example uses an 8×8 gravity field and omits drag and solar radiation pressure. See the [force model guide](https://satkit.dev/guide/forces/) for precision work.
 
 ```python
 import satkit as sk
@@ -119,7 +121,7 @@ Plus satellite-local RTN, NTW, and LVLH frames (maneuvers, covariance), and ENU,
 
 ### Orbit Propagation
 
-- **Numerical** -- Selectable adaptive Runge-Kutta integrators (9(8), 8(7), 6(5), 5(4)) plus RODAS4 (stiff) and Gauss-Jackson 8 (fixed-step multistep for high-precision long-duration propagation), with dense output, state transition matrix, and configurable force models. With matched force models it agrees with NASA GMAT to a few centimetres over 7 days in LEO, MEO, and GEO (see [Testing and Validation](#testing-and-validation))
+- **Numerical** -- Selectable adaptive Runge-Kutta integrators (9(8), 8(7), 6(5), 5(4)) plus RODAS4 (stiff) and Gauss-Jackson 8 (fixed-step multistep for high-precision long-duration propagation), with dense output, state transition matrix, and configurable force models. With matched low-degree gravity and Sun and Moon forces, maximum position differences from NASA GMAT are 2–13 cm over seven days from LEO to GEO (see [Testing and Validation](#testing-and-validation))
 - **SGP4** -- Standard TLE/OMM propagator with TLE fitting from precision states
 - **OEM** -- CCSDS Orbit Ephemeris Message reader (KVN and XML) with Lagrange / Hermite interpolation, and KVN writer, including straight from a propagation
 - **Keplerian** -- Analytical two-body propagation

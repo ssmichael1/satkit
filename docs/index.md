@@ -23,16 +23,16 @@ pip install satkit        # or: conda install -c conda-forge satkit
 
 For Rust, `cargo add satkit`; the [Rust section](rust/index.md) covers the Cargo features and has an example program per topic.
 
-Gravity, SGP4 and time scales work straight away: the IERS nutation tables and gravity models are compiled into the package. The JPL ephemeris, Earth orientation and space weather are downloaded on first use — see [Data Files](getting-started/datafiles.md).
+SGP4, the bundled gravity models and time conversions other than UT1 work offline. UT1 falls back to UTC without Earth orientation data. The IERS nutation tables and gravity models are compiled into the package. The JPL ephemeris, Earth orientation and space weather are downloaded on first use — see [Data Files](getting-started/datafiles.md).
 
 ```python
 import satkit as sk
 
 tle = sk.TLE.from_lines([
     "ISS (ZARYA)",
-    "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9003",
-    "2 25544  51.6432 351.4697 0007417 130.5364 329.6482 15.48915330299357"
-])[0]
+    "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9009",
+    "2 25544  51.6432 351.4697 0007417 130.5364 329.6482 15.48915330299350"
+], check_checksum=True)[0]
 
 pos, vel = sk.sgp4(tle, sk.time(2024, 1, 2))  # meters and m/s, TEME frame
 ```

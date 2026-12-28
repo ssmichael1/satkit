@@ -34,14 +34,16 @@ import os
 import time
 import urllib.request
 
+from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
-import scienceplots  # noqa: F401
 from scipy.optimize import minimize
 
 import satkit as sk
 
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
+if Path("../satkit.mplstyle").is_file():
+    import scienceplots  # register the documentation styles
+    plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 # %config InlineBackend.figure_formats = ['svg']
 
 # %% [markdown]

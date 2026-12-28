@@ -56,10 +56,13 @@ import pandas as pd
 
 import ssl, certifi
 ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=certifi.where())
+from pathlib import Path
 import matplotlib.pyplot as plt
 from matplotlib.patches import Arc
-import scienceplots  # noqa: F401
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
+
+if Path("../satkit.mplstyle").is_file():
+    import scienceplots  # register the documentation styles
+    plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 # %config InlineBackend.figure_formats = ['svg']
 import warnings
 warnings.filterwarnings("ignore", "Downloading")

@@ -8,7 +8,7 @@
 | **Downloaded once, on first use** | JPL DE440 ephemeris `linux_p1550p2650.440` (102 MB), or DE421 `lnxp1900p2053.421` (14 MB); the ITU_GRACE16 gravity model `ITU_GRACE16.gfc` (1.8 MB) | fetched by the first `propagate()` or `jplephem` query (or the first use of `gravmodel.itugrace16`), SHA-256 verified against a manifest compiled into satkit, written to the [data directory](datadirs.md#where-satkit-looks-for-data-and-where-it-writes) |
 | **Fetched on first use, refreshed on request** | `finals2000A.all` (Earth orientation, IERS); `Kp_ap_Ap_SN_F107_since_1932.txt` (observed space weather, GFZ Potsdam), `45-day-forecast.txt` (NOAA/SWPC) and `msafe-f10-prd.txt` (NASA MSFC monthly forecast) | change daily to monthly upstream; fetched on first use and re-fetched only when you call `satkit.utils.update_datafiles()` |
 
-Everything that does not need the ephemeris or Earth orientation — gravity accelerations, the precession-nutation part of the frame chain, SGP4, time scales, Keplerian propagation, Lambert targeting — therefore works immediately after `pip install satkit`, offline. The numerical propagator needs the ephemeris (Sun and Moon) and the Earth-fixed frame chain needs the EOP file.
+Everything that does not need the ephemeris or Earth orientation — gravity accelerations, the precession-nutation part of the frame chain, SGP4, time conversions other than UT1, Keplerian propagation, Lambert targeting — therefore works immediately after `pip install satkit`, offline. The numerical propagator needs the ephemeris (Sun and Moon) and the Earth-fixed frame chain needs the EOP file. UT1 uses Earth orientation data and falls back to UTC if the table is unavailable.
 
 Two caveats on "offline":
 
