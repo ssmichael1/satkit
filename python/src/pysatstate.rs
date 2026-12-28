@@ -113,6 +113,44 @@ impl PySatState {
         Ok(Self(state))
     }
 
+    /// Create a state from GCRF position (m) and velocity (m/s) at time.
+    #[staticmethod]
+    fn from_pv(time: TimeArg, pos: &Bound<'_, PyAny>, vel: &Bound<'_, PyAny>) -> Result<Self> {
+        Self::py_new(time, pos, vel, None)
+    }
+
+    /// Propagate a TLE to time using SGP4 (WGS72, AFSPC) and convert TEME to GCRF.
+    /// Raises RuntimeError if propagation fails. No covariance or maneuvers.
+    #[staticmethod]
+    fn from_tle(tle: &crate::pytle::PyTLE, time: TimeArg) -> Result<Self> {
+        let state = satkit::sgp4::sgp4(&mut tle.0.clone(), &[time.0])?;
+        if state.errcode[0] != satkit::sgp4::SGP4Error::SGP4Success {
+            anyhow::bail!("SGP4 failed: {:?}", state.errcode[0]);
+        }
+        satkit::frametransform::ierstable::preload()?;
+        let (p, v) = satkit::frametransform::transform_state(
+            Frame::TEME,
+            Frame::GCRF,
+            &time.0,
+            &Vector3::from_slice(state.pos.as_slice()),
+            &Vector3::from_slice(state.vel.as_slice()),
+        )?;
+        Ok(Self(SatState::from_pv(&time.0, &p, &v)))
+    }
+
+    /// Return copies of the GCRF position (m) and velocity (m/s) as two arrays.
+    fn to_pv(&self, py: Python) -> PyResult<(Py<PyAny>, Py<PyAny>)> {
+        Ok((self.get_pos_gcrf(py)?, self.get_vel_gcrf(py)?))
+    }
+
+    /// Return osculating GCRF elements using Earth's gravitational parameter.
+    /// Raises ValueError if the state cannot be represented as Keplerian elements.
+    fn to_kepler(&self) -> PyResult<crate::pykepler::PyKepler> {
+        satkit::kepler::Kepler::from_pv(self.0.pos_gcrf(), self.0.vel_gcrf())
+            .map(crate::pykepler::PyKepler)
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))
+    }
+
     /// Create a state from Keplerian elements
     ///
     /// The two-body position and velocity of the elements (``kepler.to_pv()``)

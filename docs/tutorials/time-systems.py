@@ -137,6 +137,19 @@ print(sk.frametransform.gmst(times_np))
 print(sk.frametransform.gmst([t_sk, t_dt, t_np]))
 
 # %% [markdown]
+# ## Sampling across a leap second
+#
+# Use `arange` for a fixed step and `linspace` for a fixed count. Both
+# measure elapsed time, so the UTC leap second is a distinct sample.
+# The first grid stops before midnight and the second includes it.
+
+# %%
+before = sk.time(2016, 12, 31, 23, 59, 59)
+midnight = sk.time(2017, 1, 1)
+print(sk.time.arange(before, midnight, sk.duration(seconds=1)))
+print(sk.time.linspace(before, midnight, 3))
+
+# %% [markdown]
 # ## Which Scale satkit Uses Where
 #
 # The scale is always chosen inside the library; you pass a `satkit.time` and
@@ -404,7 +417,7 @@ if Path("../satkit.mplstyle").is_file():
 
 # Show the difference between time scales over 24 years
 start = sk.time(2000, 1, 1)
-times = [start + sk.duration(days=d) for d in np.linspace(0, 365*24, 2000)]
+times = sk.time.linspace(start, sk.time(2024, 1, 1), 2000)
 
 # Compute offsets from UTC in seconds
 tai_offset = [(t.to_mjd(sk.timescale.TAI) - t.to_mjd(sk.timescale.UTC)) * 86400 for t in times]

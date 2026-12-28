@@ -69,14 +69,9 @@ omm = [ISS_OMM]
 
 # Get a representative time from the OMM epoch
 epoch = sk.time(omm[0]["EPOCH"])
-# Create a list of times — once every 10 minutes
-time_array = [epoch + sk.duration(minutes=i * 10) for i in range(6)]
-
-# TEME (inertial) output from SGP4
-pTEME, _vTEME = sk.sgp4(omm[0], time_array)
-
-# Rotate to Earth-fixed
-pITRF = [q * p for q, p in zip(sk.frametransform.rotation(sk.frame.TEME, sk.frame.ITRF, time_array), pTEME)]
+# Sample every ten minutes for one hour, excluding the endpoint.
+time_array = sk.time.arange(epoch, epoch + sk.duration(hours=1), sk.duration(minutes=10))
+pITRF, _ = sk.sgp4(omm[0], time_array, frame=sk.frame.ITRF)
 
 # Geodetic coordinates of space station at given times
 coord = [sk.itrfcoord(x) for x in pITRF]
@@ -106,13 +101,8 @@ omm = ISS_OMM
 # Get a representative time from the OMM epoch
 epoch = sk.time(omm["EPOCH"])
 # Time array spanning roughly one orbit at 1-minute cadence
-time_array = [epoch + sk.duration(minutes=i) for i in range(97)]
-
-# TEME (inertial) output from SGP4
-pTEME, _vTEME = sk.sgp4(omm, time_array)
-
-# Rotate to Earth-fixed
-pITRF = [q * p for q, p in zip(sk.frametransform.rotation(sk.frame.TEME, sk.frame.ITRF, time_array), pTEME)]
+time_array = sk.time.linspace(epoch, epoch + sk.duration(minutes=96), 97)
+pITRF, _ = sk.sgp4(omm, time_array, frame=sk.frame.ITRF)
 
 coord = [sk.itrfcoord(x) for x in pITRF]
 

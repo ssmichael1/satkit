@@ -51,10 +51,9 @@ print(f"  vel = [{vel_teme[0]/1e3:.6f}, {vel_teme[1]/1e3:.6f}, {vel_teme[2]/1e3:
 print(f"  altitude ≈ {(np.linalg.norm(pos_teme) - sk.consts.earth_radius) / 1e3:.1f} km")
 
 # Convert to GCRF for numerical propagator
-q_teme2gcrf = sk.frametransform.rotation(sk.frame.TEME, sk.frame.GCRF, epoch)
-pos_gcrf = q_teme2gcrf * pos_teme
-vel_gcrf = q_teme2gcrf * vel_teme
-state0 = np.concatenate([pos_gcrf, vel_gcrf])
+initial = sk.satstate.from_tle(tle, epoch)
+state0 = initial.to_pv()
+pos_gcrf = initial.pos
 print("\nInitial state (GCRF):")
 print(f"  pos = [{pos_gcrf[0]/1e3:.3f}, {pos_gcrf[1]/1e3:.3f}, {pos_gcrf[2]/1e3:.3f}] km")
 
@@ -71,14 +70,10 @@ import numpy as np
 n_days = 3
 dt_minutes = 2
 n_points = int(n_days * 24 * 60 / dt_minutes) + 1
-times = [epoch + sk.duration(minutes=i * dt_minutes) for i in range(n_points)]
+times = sk.time.linspace(epoch, epoch + sk.duration(days=n_days), n_points)
 
-# --- SGP4 propagation ---
-sgp4_teme_pos, sgp4_teme_vel = sk.sgp4(tle, times)
-
-# Convert all SGP4 results from TEME to GCRF
-q_arr = sk.frametransform.rotation(sk.frame.TEME, sk.frame.GCRF, times)
-sgp4_gcrf = np.array([q * p for q, p in zip(q_arr, sgp4_teme_pos)])
+# Ask SGP4 for the same frame as the numerical propagator.
+sgp4_gcrf, sgp4_vel = sk.sgp4(tle, times, frame=sk.frame.GCRF)
 
 # --- Numerical propagation ---
 # High-fidelity force model
@@ -97,7 +92,8 @@ result = sk.propagate(
 )
 
 # Interpolate numerical solution at the same times
-num_gcrf = np.array([result.interp(t)[:3] for t in times])
+numerical = result.interp(times)
+num_gcrf = numerical[:, :3]
 
 # --- Position difference ---
 pos_diff = np.linalg.norm(sgp4_gcrf - num_gcrf, axis=1)
@@ -164,7 +160,7 @@ for deg in gravity_degrees:
     res = sk.propagate(state0, epoch,
                        end=epoch + sk.duration(days=n_days),
                        propsettings=settings)
-    num_pos = np.array([res.interp(t)[:3] for t in times])
+    num_pos = res.interp(times)[:, :3]
     results_by_degree[deg] = np.linalg.norm(sgp4_gcrf - num_pos, axis=1)
 
 fig, ax = plt.subplots(figsize=(10, 5))
@@ -186,18 +182,16 @@ plt.show()
 import satkit as sk
 import numpy as np
 
-# SGP4 altitudes (via ITRF -> geodetic)
-sgp4_alt = []
-for t, p_teme in zip(times, sgp4_teme_pos):
-    p_itrf = sk.frametransform.rotation(sk.frame.TEME, sk.frame.ITRF, t) * p_teme
-    sgp4_alt.append(sk.itrfcoord(p_itrf).altitude / 1e3)
+# Convert both trajectories to Earth-fixed coordinates at the sample epochs.
+def altitudes(pos, vel):
+    p_itrf, _ = sk.frametransform.transform_state(
+        sk.frame.GCRF, sk.frame.ITRF, times, pos, vel
+    )
+    return np.array([sk.itrfcoord(p).altitude for p in p_itrf]) / 1e3
 
-# Numerical altitudes (GCRF -> ITRF -> geodetic)
-num_alt = []
-for t in times:
-    state = result.interp(t)
-    p_itrf = sk.frametransform.rotation(sk.frame.GCRF, sk.frame.ITRF, t) * state[:3]
-    num_alt.append(sk.itrfcoord(p_itrf).altitude / 1e3)
+
+sgp4_alt = altitudes(sgp4_gcrf, sgp4_vel)
+num_alt = altitudes(num_gcrf, numerical[:, 3:])
 
 fig, axes = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
 
@@ -209,7 +203,7 @@ ax.set_title("Altitude Comparison")
 ax.legend()
 
 ax = axes[1]
-alt_diff = np.array(sgp4_alt) - np.array(num_alt)
+alt_diff = sgp4_alt - num_alt
 ax.plot(hours, alt_diff * 1e3, linewidth=0.8)
 ax.set_xlabel("Time Since Epoch [hours]")
 ax.set_ylabel("Altitude Difference [m]")

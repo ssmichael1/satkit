@@ -25,7 +25,7 @@
 # %% [markdown]
 # ## Compute Satellite Positions
 #
-# Propagate the TLE with SGP4 to get TEME positions at every second of the day, then rotate to the ITRF (Earth-fixed) frame. Define the ground stations by their geodetic coordinates.
+# Ask SGP4 for ITRF (Earth-fixed) positions at every second of the day. Define the ground stations by their geodetic coordinates.
 
 # %%
 import satkit as sk
@@ -54,17 +54,11 @@ min_elevation_deg = 5
 # The date to compute ground contacts: April 9, 2024
 # (UTC: a datetime with no time zone would be read as local time)
 date = datetime(2024, 4, 9, tzinfo=timezone.utc)
-# Any array of times representing every second of the day
-time_array = np.array([date + timedelta(seconds=x) for x in range(86400)])
-
-# Get satellite positions in TEME frame (pseudo-inertial) via SGP4
-pTEME, _vTEME = sk.sgp4(landsat7, time_array)
-
-# Get ITRF coordinates (Earth-Fixed) by rotating the position in the TEME frame
-# to ITRF frame using the frametransform module
-pITRF = np.array(
-    [q * x for q, x in zip(sk.frametransform.rotation(sk.frame.TEME, sk.frame.ITRF, time_array), pTEME)]
-)
+# Sample every second up to, but excluding, the following midnight.
+times = sk.time.arange(date, date + timedelta(days=1), sk.duration(seconds=1))
+pITRF, _ = sk.sgp4(landsat7, times, frame=sk.frame.ITRF)
+# Use UTC datetime labels for pandas and matplotlib.
+time_array = sk.time.datetime64_array(times)
 
 # Setup some ground stations
 ground_stations = [

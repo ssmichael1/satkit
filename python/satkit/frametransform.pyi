@@ -1274,7 +1274,7 @@ def rotation_approx(
 def transform_state(
     from_frame: frame,
     to_frame: frame,
-    time: TimeScalar,
+    time: TimeInput,
     pos: npt.ArrayLike,
     vel: npt.ArrayLike,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
@@ -1290,18 +1290,19 @@ def transform_state(
     Args:
         from_frame: Source frame
         to_frame: Destination frame
-        time: Epoch (a single time; a list, even of one element, raises ``TypeError``)
-        pos: 3-element position vector [m]
-        vel: 3-element velocity vector [m/s]
+        time: Single epoch or N epochs
+        pos: Position [m], shape (3,) or (M, 3) for one epoch,
+            (N, 3) or (M, N, 3) for N epochs. M is the satellite count.
+        vel: Velocity [m/s], same shape as pos
 
     Returns:
-        ``(pos, vel)`` in ``to_frame``: position in meters, velocity in m/s.
+        ``(pos, vel)`` in ``to_frame``: position in meters, velocity in m/s. Input shapes are preserved.
 
     Raises:
         RuntimeError: if either frame is ``LVLH``, ``RTN`` or ``NTW``.
-        TypeError: if ``time`` is not a single time, or ``pos`` / ``vel`` is not
+        TypeError: if ``time`` is invalid, or ``pos`` / ``vel`` is not
             a real numeric array-like.
-        ValueError: if ``pos`` or ``vel`` is not a 3-element vector.
+        ValueError: if shapes disagree or do not match the epochs.
     """
     ...
 
@@ -1311,7 +1312,7 @@ def transform_state(
     from_frame: frame,
     to_frame: frame,
     *,
-    tm: TimeScalar,
+    tm: TimeInput,
     pos: npt.ArrayLike,
     vel: npt.ArrayLike,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: ...

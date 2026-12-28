@@ -22,6 +22,21 @@ sk.time.from_datetime(datetime.datetime(2024, 6, 15, 12, 30))
 # 12:30 local time: 2024-06-15T16:30:00.000000Z on a machine set to US Eastern (EDT)
 ```
 
+## Sampling an interval
+
+Use `time.arange` for a fixed step or `time.linspace` for a fixed sample count. Both return a one-dimensional NumPy object array of `satkit.time` values. They measure elapsed time, including leap seconds.
+
+```python
+import satkit as sk
+
+start = sk.time(2016, 12, 31, 23, 59, 59)
+stop = sk.time(2017, 1, 1)
+ticks = sk.time.arange(start, stop, sk.duration(seconds=1))  # 23:59:59 and 23:59:60
+samples = sk.time.linspace(start, stop, 3)  # includes midnight
+```
+
+`arange` excludes the stop time and accepts a duration, a Python timedelta or seconds. Use a negative step to go backward. `linspace` includes both ends by default and rounds each offset to the nearest microsecond. Pass `endpoint=False` to exclude the final endpoint when joining intervals.
+
 ## numpy `datetime64`
 
 A `numpy.datetime64` scalar, or a 1-D `datetime64` array of any unit (years through attoseconds), is read as a **UTC** label. numpy's `datetime64` has no time zone and no leap seconds, so unlike a naive `datetime` it is never local time; it is converted exactly as an aware-UTC `datetime` with the same fields would be, including the pre-1972 UTC model. Like a `datetime`, it cannot name a leap second (`23:59:60`).

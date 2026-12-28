@@ -335,7 +335,7 @@ pub fn pyeop(time: &Bound<'_, PyAny>) -> PyResult<Option<crate::pyeop::EopTuple>
 
 /// Whether `frame` is one of the orbit-dependent frames, whose axes are
 /// built from the position and velocity
-fn is_orbit_frame(frame: satkit::Frame) -> bool {
+pub(crate) fn is_orbit_frame(frame: satkit::Frame) -> bool {
     use satkit::Frame;
     match frame {
         Frame::LVLH | Frame::RTN | Frame::NTW => true,
@@ -854,6 +854,41 @@ fn rotation_dispatch_batch(
     )
 }
 
+/// Transform packed xyz rows in satellite-major, time-minor order.
+/// The caller validates the shapes before releasing the GIL.
+pub(crate) fn transform_rows(
+    from: satkit::Frame,
+    to: satkit::Frame,
+    times: &[Instant],
+    pos: &mut [f64],
+    vel: &mut [f64],
+) -> Result<()> {
+    if from == to {
+        return Ok(());
+    }
+    if is_orbit_frame(from) || is_orbit_frame(to) {
+        bail!("transform_state does not support orbit-dependent frames {from} -> {to}");
+    }
+    for ((p, v), t) in pos
+        .as_chunks_mut::<3>()
+        .0
+        .iter_mut()
+        .zip(vel.as_chunks_mut::<3>().0.iter_mut())
+        .zip(times.iter().cycle())
+    {
+        let (po, vo) = ft::transform_state(
+            from,
+            to,
+            t,
+            &Vector3::from_slice(p),
+            &Vector3::from_slice(v),
+        )?;
+        p.copy_from_slice(po.as_slice());
+        v.copy_from_slice(vo.as_slice());
+    }
+    Ok(())
+}
+
 /// State (position + velocity) transform from ``from_frame`` to ``to_frame``
 /// at time ``time``. Properly handles the Earth-rotation sweep term when
 /// transitioning between rotating (ITRF) and inertial frames.
@@ -865,19 +900,19 @@ fn rotation_dispatch_batch(
 /// Args:
 ///     from_frame (satkit.frame): Source frame
 ///     to_frame (satkit.frame): Destination frame
-///     time (satkit.time|datetime.datetime|numpy.datetime64): Epoch (a single time; a list, even of one element, raises TypeError)
-///     pos (array-like): 3-element position vector [m]
-///     vel (array-like): 3-element velocity vector [m/s]
+///     time (time or array-like): Single epoch or N epochs.
+///     pos (array-like): Position [m], shape (3,) or (M, 3) for one epoch,
+///         (N, 3) or (M, N, 3) for N epochs. M is the satellite count.
+///     vel (array-like): Velocity [m/s], same shape as pos.
 ///
 /// Returns:
 ///     tuple[numpy.ndarray, numpy.ndarray]: (pos, vel) in ``to_frame``:
-///     position in meters, velocity in m/s.
+///     position in meters, velocity in m/s, preserving the input shapes.
 ///
 /// Raises:
 ///     RuntimeError: if either frame is LVLH, RTN or NTW.
-///     TypeError: if time is not a single time, or pos / vel is not a real
-///         numeric array-like.
-///     ValueError: if pos or vel is not a 3-element vector.
+///     TypeError: if time is invalid or vectors are not real numeric data.
+///     ValueError: if shapes disagree or do not match the epochs.
 #[pyfunction]
 #[pyo3(signature = (from_frame, to_frame, time=None, pos=None, vel=None, *, tm=None))]
 pub fn transform_state(
@@ -892,12 +927,50 @@ pub fn transform_state(
     let pos = required_arg("transform_state", "pos", pos)?;
     let vel = required_arg("transform_state", "vel", vel)?;
     satkit::frametransform::ierstable::preload()?;
-    let t = instant_from_pyany(tm)?;
-    let p = to_vector3(pos, "pos")?;
-    let v = to_vector3(vel, "vel")?;
-    let (po, vo) = ft::transform_state(from_frame.into(), to_frame.into(), &t, &p, &v)?;
     let py = tm.py();
-    Ok((vec2py(py, &po)?, vec2py(py, &vo)?))
+    let p = to_f64_ndarray(pos)?;
+    let v = to_f64_ndarray(vel)?;
+    let shape = p.shape().to_vec();
+    if shape == [3] && v.shape() == [3] {
+        let t = instant_from_pyany(tm)?;
+        let (po, vo) = ft::transform_state(
+            from_frame.into(),
+            to_frame.into(),
+            &t,
+            &to_vector3(p.as_any(), "pos")?,
+            &to_vector3(v.as_any(), "vel")?,
+        )?;
+        return Ok((vec2py(py, &po)?, vec2py(py, &vo)?));
+    }
+    let input = tm.to_time_input()?;
+    let valid = match (input.scalar, shape.as_slice()) {
+        (true, [_, 3]) => true,
+        (false, [n, 3] | [_, n, 3]) => *n == input.times.len(),
+        _ => false,
+    };
+    if !valid || v.shape() != shape {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "pos and vel must have matching shapes (3,) or (M, 3) for a scalar time, (N, 3) or (M, N, 3) for N times, got {:?} and {:?}", shape, v.shape())).into());
+    }
+    let mut pos: Vec<_> = p.readonly().as_array().iter().copied().collect();
+    let mut vel: Vec<_> = v.readonly().as_array().iter().copied().collect();
+    py.detach(|| {
+        transform_rows(
+            from_frame.into(),
+            to_frame.into(),
+            &input.times,
+            &mut pos,
+            &mut vel,
+        )
+    })?;
+    Ok((
+        np::PyArray1::from_vec(py, pos)
+            .reshape(shape.clone())?
+            .into_py_any(py)?,
+        np::PyArray1::from_vec(py, vel)
+            .reshape(shape)?
+            .into_py_any(py)?,
+    ))
 }
 
 /// State transform using the approximate reduction of :func:`rotation_approx`.

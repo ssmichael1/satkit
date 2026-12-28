@@ -13,6 +13,8 @@ Some notes:
 
 ## Dispatch API
 
+`transform_state` accepts the position and velocity arrays returned by `sgp4` directly. A scalar epoch takes a single vector `(3,)` or M satellites `(M, 3)`. For N epochs use `(N, 3)` or `(M, N, 3)`. Both outputs retain the input shape. Use this function for velocities because a rotation alone omits the Earth rotation term when crossing between inertial and rotating frames.
+
 The recommended entry points are the frame-enum dispatch functions, which
 take a source and destination [`frame`](frame.md) and pick the appropriate
 rotation internally:

@@ -72,10 +72,20 @@ crate::arg_extractor!(pub(crate) propsettings_arg: Option<PyPropSettings>, |e| {
     ))
 });
 
-/// The 6-element state from any real numeric array-like: `TypeError` if it
-/// is not numeric, `ValueError` if it does not have 6 elements
+/// Combine position and velocity after validating each vector.
+fn pv_state(pos: &Bound<'_, PyAny>, vel: &Bound<'_, PyAny>) -> PyResult<Vector6> {
+    let p = to_vector3(pos, "pos")?;
+    let v = to_vector3(vel, "vel")?;
+    Ok(numeris::vector![p[0], p[1], p[2], v[0], v[1], v[2]])
+}
+
 fn state6(obj: &Bound<'_, PyAny>) -> PyResult<Vector6> {
     use numpy::PyArrayMethods;
+    if let Ok(pair) = obj.cast::<pyo3::types::PyTuple>() {
+        if pair.len() == 2 {
+            return pv_state(&pair.get_item(0)?, &pair.get_item(1)?);
+        }
+    }
     let arr = to_f64_ndarray(obj)?;
     let ro = arr.readonly();
     let a = ro.as_array();
@@ -114,7 +124,7 @@ pub(crate) fn check_position(pos: &[f64]) -> PyResult<()> {
 /// Inputs and outputs are all in the Geocentric Celestial Reference Frame (GCRF)
 ///
 /// Args:
-///     state (array-like): 6-element GCRF position (meters) and velocity
+///     state (array-like or tuple): 6-element vector or (pos, vel) pair of GCRF position (meters) and velocity
 ///         (meters/second). Required unless ``pos`` and ``vel`` are given
 ///     begin (satkit.time | datetime.datetime | numpy.datetime64): time of ``state``. Required
 ///     end (satkit.time | datetime.datetime | numpy.datetime64, optional): time to propagate to
@@ -233,22 +243,11 @@ pub fn propagate(
         .into());
     }
 
-    let mut state0 = match state {
-        Some(s) => state6(s)?,
-        None => Vector6::zeros(),
+    let state0 = match (state, pos, vel) {
+        (Some(s), None, None) => state6(s)?,
+        (None, Some(p), Some(v)) => pv_state(p, v)?,
+        _ => unreachable!("validated state arguments"),
     };
-    if let Some(p) = pos {
-        let p = to_vector3(p, "pos")?;
-        state0[0] = p[0];
-        state0[1] = p[1];
-        state0[2] = p[2];
-    }
-    if let Some(v) = vel {
-        let v = to_vector3(v, "vel")?;
-        state0[3] = v[0];
-        state0[4] = v[1];
-        state0[5] = v[2];
-    }
     check_position(&state0.as_slice()[0..3])?;
 
     // Without any of these the end time used to be `Instant::INVALID`, which
