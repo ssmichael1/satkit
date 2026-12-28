@@ -10,29 +10,9 @@ hide:
 
 SatKit is a toolkit for high-accuracy orbital dynamics, written in Rust with native Python bindings. The Python interface accepts NumPy arrays and runs the numerical calculations in compiled Rust.
 
-It includes a high-precision numerical orbit propagator with detailed force models for Earth’s gravity, atmospheric drag, solar radiation pressure, third-body gravity, solid Earth tides, and relativistic effects. It provides full-fidelity coordinate transformations following the IERS 2010 Conventions, a dedicated time system supporting UTC, TAI, TT, TDB, UT1, and GPS, and standard SGP4 propagation of TLEs and OMMs.
+It includes a high-precision [numerical orbit propagator](guide/forces.md) with detailed force models for Earth’s gravity, atmospheric drag, solar radiation pressure, third-body gravity, solid Earth tides, and relativistic effects. It provides full-fidelity [coordinate transformations](tutorials/coordinate-frames.py) following the IERS 2010 Conventions, a dedicated time system supporting UTC, TAI, TT, TDB, UT1, and GPS, and standard SGP4 propagation of TLEs and OMMs.
 
 Additional capabilities include orbit determination, maneuver modeling, covariance propagation, planetary ephemerides, and Lambert targeting.
-
-<div class="grid cards featured" markdown>
-
--   **[:material-orbit: Numerical orbit propagation](guide/forces.md)**
-
-    Choose an [integrator](guide/integrators.md) such as adaptive Runge–Kutta or fixed-step Gauss–Jackson. Use gravity fields up to degree and order 70, add custom forces, and integrate the state transition matrix alongside the orbit.
-
-    In seven-day [NASA GMAT comparisons](guide/gmat_validation.md#measured-agreement) from LEO to GEO, maximum position differences ranged from **2 to 13 cm** with matched 2×2 EGM96 gravity and Sun and Moon gravity.
-
-    [Compare a GPS orbit with precise ephemerides →](tutorials/gps-example.py)
-
--   **[:material-axis-arrow: Coordinate transforms](tutorials/coordinate-frames.py)**
-
-    Transform positions and velocities between GCRF, ITRF, and TEME. The GCRF–ITRF transformation combines IAU 2006/2000A precession and nutation with Earth rotation and polar motion, including the velocity correction for Earth’s rotation.
-
-    In [Vallado’s Example 3-14](guide/references.md#vallado2013), the ITRF-to-GCRF result differed from the published state by **0.28 m** in position and **0.63 mm/s** in velocity.
-
-    [Convert an orbit into a ground track →](getting-started/quickstart.md#3-sgp4-and-a-ground-track)
-
-</div>
 
 [Python quick start](getting-started/quickstart.md){ .md-button .md-button--primary }
 [Rust quick start](getting-started/rust.md){ .md-button }
@@ -91,7 +71,10 @@ Additional capabilities include orbit determination, maneuver modeling, covarian
 
 SGP4 works offline. Earth-fixed coordinates and UT1 use Earth orientation data. Numerical propagation also downloads a JPL ephemeris on first use. See [Data files](getting-started/datafiles.md) for offline setup and [Units and conventions](getting-started/conventions.md) for frames and time scales.
 
-## Accuracy and validation
+## Accuracy and Validation
+
+- **Numerical orbit propagation.** In seven-day [NASA GMAT comparisons](guide/gmat_validation.md#measured-agreement) from low Earth orbit to geostationary orbit, maximum position differences ranged from **2 to 13 cm**. Both propagators used the same 2×2 EGM96 gravity field and included gravity from the Sun and Moon.
+- **Coordinate transforms.** In [Vallado’s Example 3-14](guide/references.md#vallado2013), SatKit’s transformation from Earth-fixed ITRF to inertial GCRF differed from the published state by **0.28 m** in position and **0.63 mm/s** in velocity.
 
 The comparisons above measure agreement with specific reference cases. Orbit prediction accuracy also depends on the initial state, force model, and available [Earth orientation and space weather data](getting-started/datacoverage.md). The [GMAT validation guide](guide/gmat_validation.md) covers all 25 trajectories, including separate drag and deep-space cases.
 
@@ -115,4 +98,4 @@ The models SatKit implements have their own sources, listed under [References](g
 
 ## Author
 
-Steven Michael
+Steven Michael · <ssmichael@gmail.com>

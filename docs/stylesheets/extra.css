@@ -118,19 +118,19 @@
 }
 
 /* Keep the landing page readable when both sidebars are hidden. */
-.md-content__inner:has(.grid.cards.featured) {
+.md-content__inner:has(> h1#satkit) {
     max-width: 52rem;
     margin-inline: auto;
     padding-inline: 1rem;
 }
-.md-content__inner:has(.grid.cards.featured) h1 {
+.md-content__inner:has(> h1#satkit) h1 {
     color: var(--md-default-fg-color);
     font-size: clamp(2rem, 5vw, 2.6rem);
     font-weight: 700;
     letter-spacing: -0.04em;
     margin-bottom: 0.35rem;
 }
-.md-content__inner:has(.grid.cards.featured) h1 + p {
+.md-content__inner:has(> h1#satkit) h1 + p {
     margin-top: 0;
 }
 .md-typeset .grid.cards .twemoji {
@@ -165,21 +165,4 @@
     background-color: #22d3ee;
     border-color: #22d3ee;
     color: #0f1a33;
-}
-
-/* Give the two main capabilities equal space and align their example links. */
-.md-typeset .grid.cards.featured {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-    gap: 0.8rem;
-}
-.md-typeset .grid.cards.featured > ul > li {
-    display: flex;
-    flex-direction: column;
-    border-top: 0.15rem solid var(--md-accent-fg-color);
-}
-.md-typeset .featured > ul > li > p:first-child {
-    font-size: 0.95rem;
-}
-.md-typeset .featured > ul > li > p:last-child {
-    margin-top: auto;
 }
