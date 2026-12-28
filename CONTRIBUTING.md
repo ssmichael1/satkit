@@ -242,14 +242,21 @@ Code changes run the Build workflow (`.github/workflows/build.yml`):
 - **Rust tests** on Linux, macOS and Windows, plus an offline run with an empty data directory, and `cargo doc`
 - **Python tests** on Linux, macOS and Windows: the full `pytest` suite, including the documentation and docstring examples, an offline smoke test, and stubtest on Linux 3.13
 
+PRs test Python 3.11, 3.13 and 3.15 on Linux and 3.13 on macOS and Windows.
+Rust tests without default features run on Linux for PRs. Pushes to `main`
+and manual Build runs also test Python 3.14 on Linux and run the minimal
+Rust suite on macOS and Windows.
+
 Docs check runs the Python examples and builds the site with tutorials on PRs
 that change the docs, README, embedded Rust examples, package metadata,
 Python package sources or stubs, or docs tooling. Changes confined to the
 docs, README or docs tooling skip Build. A changelog entry alone triggers
 neither workflow.
 
-The docs site is rebuilt from `main` on release. A weekly schedule runs `cargo audit` and
-a deep property-test pass; release builds smoke-test each wheel (3.11–3.15).
+The docs site is rebuilt from `main` on release. The weekly audit runs
+`cargo audit`, deep property tests, the Python 3.12 suite and a library
+check with the minimum Rust version declared in `Cargo.toml`. Release
+builds smoke-test each wheel (3.11–3.15).
 Ensure all CI checks pass before requesting review.
 
 ## Code Review Process

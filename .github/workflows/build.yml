@@ -199,6 +199,7 @@ jobs:
       # The build without the default features (no downloader, no OMM XML)
       # must pass its own unit tests, not just compile.
       - name: Test (no default features)
+        if: github.event_name != 'pull_request' || matrix.os == 'ubuntu'
         run: cargo test --no-default-features --lib
 
       # DE421 exercises the second JPL file layout. Its files are not in the
@@ -234,14 +235,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Wheels ship for CPython 3.11-3.15 on Linux, macOS arm64 and
-        # Windows. The full leg (stubtest included) is Linux 3.13; the others
-        # cover the oldest and newest CPython and the other two platforms.
+        # PRs cover the oldest, reference and newest CPython. Main and
+        # manual builds also cover 3.14, and the weekly audit covers 3.12.
+        os: [ubuntu]
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11","3.13","3.15"]' || '["3.11","3.13","3.14","3.15"]') }}
         include:
           - { os: ubuntu, python: "3.13", full: true }
-          - { os: ubuntu, python: "3.11" }
-          - { os: ubuntu, python: "3.14" }
-          - { os: ubuntu, python: "3.15" }
           - { os: macos, python: "3.13" }
           - { os: windows, python: "3.13" }
 
@@ -263,8 +262,6 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-          # 3.15 is a release candidate until October 2026.
-          allow-prereleases: true
 
       - name: Satkit data and test vectors
         uses: ./.github/actions/satkit-data
