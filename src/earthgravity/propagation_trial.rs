@@ -217,3 +217,103 @@ fn benchmark_gps_kernels() {
     out.flush().unwrap();
     KERNEL.set(Kernel::Current);
 }
+
+// CNES POE-G. Fit only the first day, score the following seven days.
+// The runner prepares both inputs before timing. Neither is checked in.
+#[test]
+#[ignore = "native AVX2/FMA and tools/jason3_reference.py required"]
+fn benchmark_jason3_kernels() {
+    use crate::TimeScale;
+    use std::io::Write;
+    assert!(is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma"));
+    let start = Instant::from_datetime_with_scale(2025, 5, 20, 0, 0, 41., TimeScale::GPS).unwrap();
+    let epoch = |i: usize| start + Duration::from_seconds(60. * i as f64);
+    let end = epoch(11519);
+    let mut settings = PropSettings {
+        use_spaceweather: false,
+        require_eop_coverage: true,
+        ..Default::default()
+    };
+    settings.precompute_terms(&start, &end).unwrap();
+    let bytes = std::fs::read("jason3-gcrf.bin").unwrap();
+    assert_eq!(bytes.len(), 10080 * 24);
+    let reference: Vec<_> = bytes
+        .chunks_exact(8)
+        .map(|x| f64::from_le_bytes(x.try_into().unwrap()))
+        .collect();
+    let mut out = std::fs::File::create("jason3-results.csv").unwrap();
+    writeln!(
+        out,
+        "degree,tol,kernel,median_ms,evals,day1_m,day3_m,day7_m,max7_m,pair_rms_m"
+    )
+    .unwrap();
+    let fits = std::fs::read_to_string("jason3-fits.txt").unwrap();
+    assert_eq!(fits.lines().count(), 3);
+    for line in fits.lines() {
+        let mut fields = line.split_whitespace();
+        let d: u16 = fields.next().unwrap().parse().unwrap();
+        assert!([16, 40, 70].contains(&d));
+        settings.set_gravity(d, d).unwrap();
+        let p: Vec<f64> = fields.map(|x| x.parse().unwrap()).collect();
+        assert_eq!(p.len(), 7);
+        let x = Vector6::from_array(p[..6].try_into().unwrap());
+        let sp = SatPropertiesSimple::new(0., p[6]);
+        for tol in [1e-8, 1e-10, 1e-12, 1e-14] {
+            settings.abs_error = tol;
+            settings.rel_error = tol;
+            let mut samples = [Vec::new(), Vec::new()];
+            let mut tracks = [Vec::new(), Vec::new()];
+            let mut evals = [0; 2];
+            // Discard warm-up. Balance first/second place in each timed pair.
+            for round in 0..=6 {
+                for k in if round % 2 == 0 { [0, 1] } else { [1, 0] } {
+                    KERNEL.set([Kernel::Current, Kernel::Ordered][k]);
+                    let timer = std::time::Instant::now();
+                    let r = propagate(&x, &start, &end, &settings, Some(&sp)).unwrap();
+                    let ms = timer.elapsed().as_secs_f64() * 1000.;
+                    if round == 0 {
+                        evals[k] = r.num_eval;
+                        for i in 1440..11520 {
+                            tracks[k]
+                                .extend_from_slice(&r.interp(&epoch(i)).unwrap().as_slice()[..3]);
+                        }
+                    } else {
+                        assert_eq!(evals[k], r.num_eval);
+                        samples[k].push(ms);
+                    }
+                }
+            }
+            let rms = |a: &[f64], b: &[f64], n: usize| {
+                (a[..3 * n]
+                    .iter()
+                    .zip(b)
+                    .map(|(x, y)| (x - y).powi(2))
+                    .sum::<f64>()
+                    / n as f64)
+                    .sqrt()
+            };
+            let pair = rms(&tracks[0], &tracks[1], 10080);
+            for (k, name) in ["unordered", "ordered"].into_iter().enumerate() {
+                samples[k].sort_by(f64::total_cmp);
+                let ms = (samples[k][2] + samples[k][3]) / 2.;
+                let score = |days: usize| rms(&tracks[k], &reference, 1440 * days);
+                let max = tracks[k]
+                    .chunks_exact(3)
+                    .zip(reference.chunks_exact(3))
+                    .map(|(a, b)| rms(a, b, 1))
+                    .fold(0., f64::max);
+                assert!(score(7).is_finite());
+                let row = format!(
+                    "{d},{tol:e},{name},{ms:.6},{},{:.8},{:.8},{:.8},{max:.8},{pair:.8}",
+                    evals[k],
+                    score(1),
+                    score(3),
+                    score(7)
+                );
+                println!("JASON3 {row} samples={:.3?}", samples[k]);
+                writeln!(out, "{row}").unwrap();
+            }
+        }
+    }
+    KERNEL.set(Kernel::Current);
+}
