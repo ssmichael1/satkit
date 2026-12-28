@@ -37,11 +37,6 @@ Additional capabilities include orbit determination, maneuver modeling, covarian
 [Python quick start](getting-started/quickstart.md){ .md-button .md-button--primary }
 [Rust quick start](getting-started/rust.md){ .md-button }
 
-<figure class="ground-track" markdown>
-  ![Three westward-shifting ISS ground tracks between 52° south and 52° north](images/iss_ground_track.svg)
-  <figcaption markdown>Three ISS orbits from 12:00 UTC on January 1, 2024. The gold dot marks the final position. [Plot a ground track](tutorials/two-line-element-set.py).</figcaption>
-</figure>
-
 ## What would you like to do?
 
 <div class="grid cards" markdown>
