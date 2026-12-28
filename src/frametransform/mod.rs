@@ -603,9 +603,9 @@ pub fn qtirs2cirs<T: TimeLike>(tm: &T) -> Quaternion {
 ///
 /// 3x3 rotation matrix that transforms vectors from RTN to GCRF.
 pub fn rtn_to_gcrf(pos_gcrf: &Vector3, vel_gcrf: &Vector3) -> Matrix3 {
-    let r_hat = pos_gcrf.normalize();
+    let r_hat = unit_or_nan(pos_gcrf);
     let h = pos_gcrf.cross(vel_gcrf);
-    let h_hat = h.normalize();
+    let h_hat = unit_or_nan(&h);
     let t_hat = h_hat.cross(&r_hat);
     let mut dcm = Matrix3::zeros();
     dcm.set_block(0, 0, &r_hat);
@@ -658,9 +658,9 @@ pub fn gcrf_to_ric(pos_gcrf: &Vector3, vel_gcrf: &Vector3) -> Matrix3 {
 /// # Returns
 /// 3x3 rotation matrix that transforms vectors from NTW to GCRF.
 pub fn ntw_to_gcrf(pos_gcrf: &Vector3, vel_gcrf: &Vector3) -> Matrix3 {
-    let t_hat = vel_gcrf.normalize();
+    let t_hat = unit_or_nan(vel_gcrf);
     let h = pos_gcrf.cross(vel_gcrf);
-    let w_hat = h.normalize();
+    let w_hat = unit_or_nan(&h);
     let n_hat = t_hat.cross(&w_hat);
     let mut dcm = Matrix3::zeros();
     dcm.set_block(0, 0, &n_hat);
@@ -698,9 +698,9 @@ pub fn gcrf_to_ntw(pos_gcrf: &Vector3, vel_gcrf: &Vector3) -> Matrix3 {
 /// # Returns
 /// 3x3 rotation matrix that transforms vectors from LVLH to GCRF.
 pub fn lvlh_to_gcrf(pos_gcrf: &Vector3, vel_gcrf: &Vector3) -> Matrix3 {
-    let r_hat = pos_gcrf.normalize();
+    let r_hat = unit_or_nan(pos_gcrf);
     let h = pos_gcrf.cross(vel_gcrf);
-    let h_hat = h.normalize();
+    let h_hat = unit_or_nan(&h);
     let z_hat = r_hat * -1.0;
     let y_hat = h_hat * -1.0;
     let x_hat = y_hat.cross(&z_hat);
@@ -948,6 +948,17 @@ pub fn from_gcrf(frame: crate::Frame, pos_gcrf: &Vector3, vel_gcrf: &Vector3) ->
 mod tests {
     use super::*;
     use crate::{Duration, Instant, TimeScale};
+
+    #[test]
+    fn undefined_orbital_axes_remain_nan() {
+        let radial = Vector3::from_array([1.0, 0.0, 0.0]);
+        for transform in [rtn_to_gcrf, ntw_to_gcrf, lvlh_to_gcrf] {
+            for v in [radial, Vector3::zeros()] {
+                let frame = transform(&radial, &v);
+                assert!(frame.as_slice().iter().any(|x| x.is_nan()));
+            }
+        }
+    }
 
     #[test]
     fn test_gmst() {

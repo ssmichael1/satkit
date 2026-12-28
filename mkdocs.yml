@@ -249,5 +249,5 @@ nav:
       - Kepler and Lambert: rust/kepler-lambert.md
       - API Reference (docs.rs): rust/api.md
   - Releases:
-      - Migrating to 0.24 and 0.25: migration.md
+      - Migrating to 0.24, 0.25 and 0.26: migration.md
       - Changelog: https://github.com/ssmichael1/satkit/blob/main/CHANGELOG.md

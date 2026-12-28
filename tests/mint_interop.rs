@@ -50,7 +50,7 @@ fn quaternion_round_trip() {
 
 /// Two hops to another library. With satkit's `nalgebra` feature also on,
 /// numeris enables nalgebra's own mint conversions.
-#[cfg(feature = "nalgebra")]
+#[cfg(feature = "nalgebra-035")]
 mod through_nalgebra {
     use super::*;
 
@@ -65,7 +65,7 @@ mod through_nalgebra {
         assert_eq!(Vector3::from(hop), v);
     }
 
-    /// The direct `nalgebra` feature has no quaternion conversion; mint does.
+    /// Check the quaternion conversion through mint.
     #[test]
     fn quaternion_is_the_same_rotation() {
         let q = Quaternion::rotz(0.3) * Quaternion::rotx(-1.1);
