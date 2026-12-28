@@ -1571,6 +1571,14 @@ fn datetime64_counts_to_instants(
                     let month = months.rem_euclid(12) as i32 + 1;
                     Instant::from_date(year, month, 1).map_err(|_| Datetime64Error::OutOfRange(i))
                 }
+                // time.datetime64_array already returns microseconds. Avoid
+                // checked rescaling and 128-bit division for these grids.
+                Datetime64Unit::Fixed { num: 1, den: 1 } => {
+                    if v.abs() > DATETIME64_MAX_US {
+                        return Err(Datetime64Error::OutOfRange(i));
+                    }
+                    Ok(Instant::from_unixtime_microseconds(v as i64))
+                }
                 Datetime64Unit::Fixed { num, den } => {
                     // Checked: a unit multiplier (`datetime64[1000000W]`)
                     // can make even i128 overflow
@@ -1798,24 +1806,34 @@ impl ToTimeVec for &Bound<'_, PyAny> {
 /// `datetime.datetime` / `numpy.datetime64` (a `datetime64` array is read by
 /// `datetime64_array_to_vec`)
 fn time_array_to_vec(obj: &Bound<'_, PyAny>) -> PyResult<Vec<Instant>> {
-    // A tuple of times is accepted wherever a list is
-    let items: Option<Vec<Bound<'_, PyAny>>> = if let Ok(list) = obj.cast::<pyo3::types::PyList>() {
-        Some(list.iter().collect())
-    } else if let Ok(tuple) = obj.cast::<pyo3::types::PyTuple>() {
-        Some(tuple.iter().collect())
-    } else {
-        None
+    let sequence_error = |e: PyErr| {
+        pyo3::exceptions::PyTypeError::new_err(format!(
+            "Not a list or tuple of satkit.time, datetime.datetime or numpy.datetime64: {e}"
+        ))
     };
-    if let Some(items) = items {
-        items
-            .iter()
-            .map(|item| item.extract::<TimeArg>().map(|t| t.0))
-            .collect::<PyResult<Vec<_>>>()
-            .map_err(|e| {
-                pyo3::exceptions::PyTypeError::new_err(format!(
-                    "Not a list or tuple of satkit.time, datetime.datetime or numpy.datetime64: {e}"
-                ))
-            })
+    if let Ok(list) = obj.cast::<pyo3::types::PyList>() {
+        let mut times = Vec::with_capacity(list.len());
+        for item in list.iter() {
+            if let Ok(t) = item.cast::<PyInstant>() {
+                times.push(t.borrow().0);
+            } else {
+                // Converting a datetime can invoke Python tzinfo methods that
+                // mutate the input list. Snapshot the list
+                // before calling out, as the original list conversion did.
+                let snapshot = list.to_tuple();
+                for item in snapshot.iter_borrowed().skip(times.len()) {
+                    times.push(item.extract::<TimeArg>().map_err(sequence_error)?.0);
+                }
+                break;
+            }
+        }
+        Ok(times)
+    } else if let Ok(tuple) = obj.cast::<PyTuple>() {
+        let mut times = Vec::with_capacity(tuple.len());
+        for item in tuple.iter_borrowed() {
+            times.push(item.extract::<TimeArg>().map_err(sequence_error)?.0);
+        }
+        Ok(times)
     } else if obj.is_instance_of::<numpy::PyArray1<Py<PyAny>>>() {
         let v = obj
             .extract::<numpy::PyReadonlyArray1<Py<PyAny>>>()

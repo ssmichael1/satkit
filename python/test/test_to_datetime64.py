@@ -118,6 +118,8 @@ def test_range_bounds():
         t = sk.time(d)
         assert t.to_datetime64() == d
         assert sk.time.datetime64_array([t])[0] == d
+        with pytest.raises(OverflowError, match="index 1"):
+            sk.time.datetime64_array(np.array([0, count + (1 if count > 0 else -1)], dtype="datetime64[us]"))
         # One microsecond further is not read back, so it is not written
         beyond = t + us if count > 0 else t - us
         with pytest.raises(OverflowError, match="numpy.datetime64"):
@@ -153,5 +155,6 @@ def test_array_rejects_non_arrays():
     for bad in (sk.time(2024, 1, 1), np.datetime64("2024-01-01"), 1.0, "2024-01-01", [1.0]):
         with pytest.raises(TypeError):
             sk.time.datetime64_array(bad)
-    with pytest.raises(ValueError, match="NaT"):
-        sk.time.datetime64_array(np.array(["NaT"], dtype="datetime64[s]"))
+    for unit in ("s", "us"):
+        with pytest.raises(ValueError, match="index 1.*NaT"):
+            sk.time.datetime64_array(np.array(["2024-01-01", "NaT"], dtype=f"datetime64[{unit}]"))

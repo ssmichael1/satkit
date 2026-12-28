@@ -35,11 +35,30 @@ def cases(pool):
     yield "sgp4.codes.256x64", lambda: sk.sgp4(catalog, times, errflag=True)
     yield "sgp4.gcrf.256x64", lambda: sk.sgp4(catalog, times, frame=sk.frame.GCRF)
 
+    large = sk.time.linspace(t, end, 512)
+    yield "sgp4.256x512", lambda: sk.sgp4(catalog, large)
+    small = catalog[:16]
+    yield "sgp4.16x64", lambda: sk.sgp4(small, times)
+
+    objects = sk.time.linspace(t, end, 100_000)
+    for kind, values in [
+        ("list", objects.tolist()),
+        ("tuple", tuple(objects)),
+        ("objects", objects),
+        ("datetime64", sk.time.datetime64_array(objects)),
+    ]:
+        yield "gmst." + kind, lambda values=values: sk.frametransform.gmst(values)
+        if kind in ("list", "tuple"):
+            yield "to_datetime64." + kind, lambda values=values: sk.time.datetime64_array(values)
+
     state = sk.satstate(t, *sk.sgp4(tle, t, frame=sk.frame.GCRF))
     result = sk.propagate(state.to_pv(), t, duration=3600, output_phi=True)
     grid = sk.time.datetime64_array(sk.time.linspace(t, end, 32768))
     oem = sk.OEM.from_propagation(result, 60, object_name="ISS", object_id="1998-067A")
     yield "oem.interp", lambda: oem.interp(grid)
+    plain = sk.propagate(state.to_pv(), t, duration=3600)
+    yield "interp.no_stm", lambda: plain.interp(grid)
+    yield "interp.small", lambda: result.interp(grid[:8])
     yield "interp.states", lambda: result.interp(grid)
     yield "interp.phi", lambda: result.interp(grid, output_phi=True)
     for name, job in [

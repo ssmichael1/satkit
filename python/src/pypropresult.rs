@@ -404,6 +404,19 @@ impl PyPropResult {
         if input.scalar {
             return self.interp_at(py, &times[0], output_phi);
         }
+        if let (PyPropResultType::R7(r), false) = (&self.0, output_phi) {
+            let states = py
+                .detach(|| {
+                    r.interp_states_batch(&times).map(|states| {
+                        states
+                            .into_iter()
+                            .map(|s| std::array::from_fn(|i| s[i]))
+                            .collect()
+                    })
+                })
+                .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
+            return rows2py::<6>(py, states);
+        }
         each!(&self.0, r => {
             let (states, results) = py.detach(|| r.interp_batch(&times).map(|results| {
                 let states = results.iter().map(|s| std::array::from_fn(|i| s[(i, 0)])).collect();

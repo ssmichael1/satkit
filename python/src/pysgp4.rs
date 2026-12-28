@@ -269,6 +269,16 @@ fn init_error_code(e: &psgp4::Error) -> i32 {
     }
 }
 
+// Sources for the SGP4 computation, extracted with the GIL held;
+// the computation itself runs below with the GIL released.
+// TLE sources keep a handle to the originating Python object and
+// the snapshot the copy was made from, so the cached SGP4 init state
+// can be written back afterward (see `write_back_tle`).
+enum Sgp4Source {
+    Tle(Py<PyTLE>, Box<satkit::TLE>, Box<satkit::TLE>),
+    Omm(Box<satkit::omm::OMM>),
+}
+
 /// Satellite-major buffers transferred directly to NumPy.
 struct Flat {
     pos: Vec<f64>,
@@ -279,34 +289,150 @@ struct Flat {
 impl Flat {
     fn new(n: usize, errflag: bool) -> Self {
         Self {
-            pos: Vec::with_capacity(3 * n),
-            vel: Vec::with_capacity(3 * n),
-            codes: errflag.then(|| Vec::with_capacity(n)),
+            pos: vec![0.0; 3 * n],
+            vel: vec![0.0; 3 * n],
+            codes: errflag.then(|| vec![0; n]),
         }
     }
 
-    fn append(
+    fn rows(&mut self) -> Rows<'_> {
+        Rows {
+            pos: &mut self.pos,
+            vel: &mut self.vel,
+            codes: self.codes.as_deref_mut(),
+        }
+    }
+
+    fn propagate_catalog(
         &mut self,
+        sources: &mut [Sgp4Source],
+        times: &[satkit::Instant],
+        gc: psgp4::GravConst,
+        om: psgp4::OpsMode,
+    ) -> Option<(usize, psgp4::Error)> {
+        use std::{sync::Mutex, thread};
+
+        // Keep each satellite's epochs together: deep-space propagation
+        // updates its cached integration state as it walks the time grid.
+        let n = times.len();
+        // Amortize thread startup over at least 2,048 states per worker,
+        // bounding the cost when multiple Python callers run concurrently.
+        const STATES_PER_WORKER: usize = 2048;
+        const MAX_WORKERS: usize = 8;
+        let jobs = (sources.len() * n / STATES_PER_WORKER)
+            .min(sources.len())
+            .min(MAX_WORKERS);
+        let workers = if jobs < 2 {
+            1
+        } else {
+            jobs.min(thread::available_parallelism().map_or(1, usize::from))
+        };
+        let mut rows = self.rows();
+        if workers == 1 {
+            return rows.run(sources, times, gc, om);
+        }
+
+        // Schedule disjoint chunks. The calling thread also drains the
+        // queue, so a failed worker spawn only reduces parallelism.
+        let width = sources.len().div_ceil(workers * 2);
+        let queue = Mutex::new(
+            sources
+                .chunks_mut(width)
+                .enumerate()
+                .map(|(i, chunk)| (i * width, rows.take(chunk.len() * n), chunk)),
+        );
+        let first = Mutex::new(None);
+        let worker = || loop {
+            let job = queue.lock().unwrap().next();
+            let Some((offset, mut output, chunk)) = job else {
+                break;
+            };
+            if let Some((i, e)) = output.run(chunk, times, gc, om) {
+                let index = offset + i;
+                let mut failure = first.lock().unwrap();
+                if failure
+                    .as_ref()
+                    .is_none_or(|&(previous, _)| index < previous)
+                {
+                    *failure = Some((index, e));
+                }
+            }
+        };
+        thread::scope(|scope| {
+            for _ in 1..workers {
+                if thread::Builder::new().spawn_scoped(scope, worker).is_err() {
+                    break;
+                }
+            }
+            worker();
+        });
+        first.into_inner().unwrap()
+    }
+}
+
+/// Exclusive output slices for a contiguous range of satellites.
+struct Rows<'a> {
+    pos: &'a mut [f64],
+    vel: &'a mut [f64],
+    codes: Option<&'a mut [i32]>,
+}
+
+impl<'a> Rows<'a> {
+    fn take(&mut self, n: usize) -> Self {
+        Self {
+            pos: self.pos.split_off_mut(..3 * n).unwrap(),
+            vel: self.vel.split_off_mut(..3 * n).unwrap(),
+            codes: self.codes.as_mut().map(|c| c.split_off_mut(..n).unwrap()),
+        }
+    }
+
+    fn run(
+        &mut self,
+        sources: &mut [Sgp4Source],
+        times: &[satkit::Instant],
+        gc: psgp4::GravConst,
+        om: psgp4::OpsMode,
+    ) -> Option<(usize, psgp4::Error)> {
+        // Finish all sources for cache writeback, reporting errors in input order.
+        let mut first = None;
+        for (i, src) in sources.iter_mut().enumerate() {
+            let output = self.take(times.len());
+            let result = match src {
+                Sgp4Source::Tle(_, tle, _) => output.write(tle.as_mut(), times, gc, om),
+                Sgp4Source::Omm(omm) => output.write(omm.as_mut(), times, gc, om),
+            };
+            if let Err(e) = result {
+                first.get_or_insert((i, e));
+            }
+        }
+        first
+    }
+
+    fn write(
+        mut self,
         src: &mut impl psgp4::SGP4Source,
         times: &[satkit::Instant],
         gc: psgp4::GravConst,
         om: psgp4::OpsMode,
     ) -> psgp4::Result<()> {
+        let pos = self.pos.as_chunks_mut::<3>().0;
+        let vel = self.vel.as_chunks_mut::<3>().0;
+        let mut i = 0;
         let result = psgp4::sgp4_full_into(src, times, gc, om, |p, v, e| {
-            self.pos.extend(p);
-            self.vel.extend(v);
+            pos[i] = p;
+            vel[i] = v;
             if let Some(codes) = &mut self.codes {
-                codes.push(e as i32);
+                codes[i] = e as i32;
             }
+            i += 1;
         });
         if let Err(e) = result {
-            let Some(codes) = &mut self.codes else {
+            let Some(codes) = self.codes else {
                 return Err(e);
             };
-            // An initialization error invalidates this whole satellite.
-            self.pos.resize(self.pos.len() + 3 * times.len(), f64::NAN);
-            self.vel.resize(self.vel.len() + 3 * times.len(), f64::NAN);
-            codes.resize(codes.len() + times.len(), init_error_code(&e));
+            self.pos.fill(f64::NAN);
+            self.vel.fill(f64::NAN);
+            codes.fill(init_error_code(&e));
         }
         Ok(())
     }
@@ -399,7 +525,7 @@ fn sgp4_one(
         scalar: time_scalar,
     } = time_input(time)?;
     let mut flat = Flat::new(tmvec.len(), errflag);
-    py.detach(|| flat.append(src, &tmvec, gravconst, opsmode))?;
+    py.detach(|| flat.rows().write(src, &tmvec, gravconst, opsmode))?;
     // (3,) for a single time; (N, 3) for a list / array of N times,
     // including N = 1. The error array is (N,) either way.
     let n = tmvec.len();
@@ -599,16 +725,6 @@ pub fn sgp4(
             scalar: time_scalar,
         } = time_input(time)?;
 
-        // Sources for the SGP4 computation, extracted with the GIL held;
-        // the computation itself runs below with the GIL released.
-        // TLE sources keep a handle to the originating Python object and
-        // the snapshot the copy was made from, so the cached SGP4 init state
-        // can be written back afterward (see `write_back_tle`).
-        enum Sgp4Source {
-            Tle(Py<PyTLE>, Box<satkit::TLE>, Box<satkit::TLE>),
-            Omm(Box<satkit::omm::OMM>),
-        }
-
         let mut sources: Vec<Sgp4Source> = plist
             .iter()
             .enumerate()
@@ -628,30 +744,11 @@ pub fn sgp4(
             })
             .collect::<PyResult<Vec<_>>>()?;
 
-        // Honor the gravconst / opsmode kwargs on the list path too (previously
-        // this called the default-config `sgp4`, silently ignoring them).
-        // Each element set's result is kept separately (see `sgp4_one` for
-        // how one that fails to initialize is reported).
         let ntimes = tmarray.len();
         let ntles = sources.len();
         let mut flat = Flat::new(ntles * ntimes, errflag);
-        // Finish every source so cache writeback remains independent of
-        // which satellite first failed to initialize.
-        let failure = py.detach(|| {
-            let mut first = None;
-            for (i, src) in sources.iter_mut().enumerate() {
-                let result = match src {
-                    Sgp4Source::Tle(_, tle, _) => {
-                        flat.append(tle.as_mut(), &tmarray, gravconst, opsmode)
-                    }
-                    Sgp4Source::Omm(omm) => flat.append(omm.as_mut(), &tmarray, gravconst, opsmode),
-                };
-                if let Err(e) = result {
-                    first.get_or_insert((i, e));
-                }
-            }
-            first
-        });
+        let failure =
+            py.detach(|| flat.propagate_catalog(&mut sources, &tmarray, gravconst, opsmode));
 
         for src in sources {
             if let Sgp4Source::Tle(pytle, rtle, snapshot) = src {

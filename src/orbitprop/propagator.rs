@@ -880,6 +880,52 @@ pub fn interp_propresult<const C: usize, T: TimeLike>(
     Ok(result?)
 }
 
+impl PropagationResult<7> {
+    /// Evaluate just the state column of an STM propagation. Project the
+    /// stored RK stages once for dense grids, avoiding an N × 42 result.
+    #[doc(hidden)]
+    pub fn interp_states_batch(&self, times: &[Instant]) -> Result<Vec<SimpleState>> {
+        // Projection costs one copy per stage of every accepted step. For
+        // sparse queries keep the normal path, including its error handling.
+        let rk = self
+            .odesol
+            .as_ref()
+            .and_then(|sol| Some((sol, sol.dense.as_ref()?)));
+        let Some((sol, dense)) = rk.filter(|(_, dense)| {
+            self.integrator != super::Integrator::GaussJackson8
+                && times.len() >= 16
+                && times.len() / 8 >= dense.t.len()
+        }) else {
+            return Ok(self.interp_batch(times)?.iter().map(|m| m.col(0)).collect());
+        };
+
+        let column = |m: &CovState| m.col(0);
+        let projected = ode::Solution {
+            t: sol.t,
+            y: column(&sol.y),
+            evals: sol.evals,
+            accepted: sol.accepted,
+            rejected: sol.rejected,
+            next_step: sol.next_step,
+            dense: Some(ode::DenseOutput {
+                t: dense.t.clone(),
+                h: dense.h.clone(),
+                y: dense.y.iter().map(column).collect(),
+                stages: dense
+                    .stages
+                    .iter()
+                    .map(|step| step.iter().map(column).collect())
+                    .collect(),
+            }),
+        };
+        let xs: Vec<_> = times
+            .iter()
+            .map(|t| (*t - self.time_begin).as_seconds())
+            .collect();
+        interp_rk_batch(self.integrator, &xs, &projected)
+    }
+}
+
 pub fn interp_propresult_batch<const C: usize>(
     res: &PropagationResult<C>,
     times: &[Instant],
@@ -916,12 +962,23 @@ pub fn interp_propresult_batch<const C: usize>(
         .filter(|s| s.dense.is_some())
         .ok_or(Error::NoDenseOutputInSolution)?;
 
-    let results = match res.integrator {
-        Integrator::RKV98 => ode::RKV98::interpolate_batch(&xs, sol),
-        Integrator::RKV98NoInterp => ode::RKV98NoInterp::interpolate_batch(&xs, sol),
-        Integrator::RKV87 => ode::RKV87::interpolate_batch(&xs, sol),
-        Integrator::RKV65 => ode::RKV65::interpolate_batch(&xs, sol),
-        Integrator::RKTS54 => ode::RKTS54::interpolate_batch(&xs, sol),
+    interp_rk_batch(res.integrator, &xs, sol)
+}
+
+// Use the same integrator and step selection for full and projected solutions.
+#[inline]
+fn interp_rk_batch<const C: usize>(
+    integrator: super::Integrator,
+    xs: &[f64],
+    sol: &ode::Solution<f64, 6, C>,
+) -> Result<Vec<StateType<C>>> {
+    use super::Integrator;
+    let results = match integrator {
+        Integrator::RKV98 => ode::RKV98::interpolate_batch(xs, sol),
+        Integrator::RKV98NoInterp => ode::RKV98NoInterp::interpolate_batch(xs, sol),
+        Integrator::RKV87 => ode::RKV87::interpolate_batch(xs, sol),
+        Integrator::RKV65 => ode::RKV65::interpolate_batch(xs, sol),
+        Integrator::RKTS54 => ode::RKTS54::interpolate_batch(xs, sol),
         Integrator::RODAS4 => {
             return Err(Error::NoDenseOutputInSolution);
         }
@@ -1171,6 +1228,29 @@ mod tests {
         let interp2 = res2.interp(&newtime)?;
         for ix in 0..6_usize {
             assert!((interp[ix] - interp2[ix]).abs() < 1e-3);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn test_interp_states_batch() -> Result<()> {
+        let start = Instant::from_datetime(2015, 3, 20, 0, 0, 0.0)?;
+        let mut state = CovState::zeros();
+        state[(0, 0)] = consts::GEO_R;
+        state[(4, 0)] = (consts::MU_EARTH / consts::GEO_R).sqrt();
+        state.set_block(0, 1, &Matrix6::eye());
+        let end = start + Duration::from_seconds(900.0);
+        let result = propagate(&state, &start, &end, &PropSettings::default(), None)?;
+        let times: Vec<_> = (0..=900)
+            .map(|i| start + Duration::from_seconds(i as f64))
+            .collect();
+        for queries in [&times[..2], &times[..]] {
+            let states = result.interp_states_batch(queries)?;
+            let full = result.interp_batch(queries)?;
+            assert_eq!(states.len(), queries.len());
+            for (state, matrix) in states.iter().zip(full) {
+                assert_eq!(*state, matrix.col(0));
+            }
         }
         Ok(())
     }
