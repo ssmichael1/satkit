@@ -1,0 +1,48 @@
+name: Windows Rust test profile trial
+on:
+  push:
+    branches: [experiment/windows-rust-322]
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        debug: ["2", "0"]
+    name: Windows Rust debug=${{ matrix.debug }}
+    env:
+      SATKIT_DATA: astro-data
+      SATKIT_TESTVEC_ROOT: satkit-testvecs
+      SATKIT_TEST_FEATURES: chrono,jiff,nalgebra,mint,nalgebra-033,nalgebra-034
+      PROPTEST_RNG_SEED: "20260926"
+      CARGO_PROFILE_TEST_DEBUG: ${{ matrix.debug }}
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/satkit-data
+      - name: Fetch dependencies
+        run: cargo fetch --locked --target x86_64-pc-windows-msvc
+      - name: Clean suite
+        run: cargo test --locked --features "$SATKIT_TEST_FEATURES"
+      - name: Measure target size
+        run: du -sm target/debug
+      - name: Warm suite
+        run: |
+          touch src/lib.rs
+          cargo test --locked --features "$SATKIT_TEST_FEATURES"
+      - name: Test offline
+        env:
+          SATKIT_DATA: ${{ runner.temp }}/satkit-empty-data
+          SATKIT_OFFLINE: "1"
+        run: |
+          mkdir -p "$SATKIT_DATA"
+          cargo test --locked --features "$SATKIT_TEST_FEATURES" --lib offline_
+          cargo test --locked --features "$SATKIT_TEST_FEATURES" --test offline_smoke
+      - name: No default features
+        run: cargo test --locked --no-default-features --lib
