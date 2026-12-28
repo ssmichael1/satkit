@@ -1,4 +1,4 @@
-# API Reference
+# Python API Reference
 
 Python API documentation for satkit, auto-generated from type stubs.
 

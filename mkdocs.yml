@@ -1,30 +1,36 @@
 site_name: SatKit
-site_description: Satellite orbital mechanics library with Python bindings
+site_description: Satellite astrodynamics for Rust and Python
 site_url: https://satkit.dev/
 repo_url: https://github.com/ssmichael1/satkit
 repo_name: ssmichael1/satkit
 
 theme:
   name: material
+  logo: orbit.svg
+  favicon: orbit.svg
   font:
     text: Inter
     code: JetBrains Mono
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: brown
-      accent: amber
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: brown
-      accent: amber
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
   features:
+    - navigation.footer
+    - navigation.tracking
+    - search.share
+    - content.tabs.link
     - content.code.copy
     - navigation.instant
     - navigation.tabs
@@ -73,6 +79,9 @@ extra_javascript:
   - javascripts/katex.js
   - https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js
   - https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js
+
+hooks:
+  - tools/docs_version.py
 
 plugins:
   - search
@@ -148,12 +157,14 @@ nav:
   - Home: index.md
   - Getting Started:
       - Installation: getting-started/installation.md
-      - Quick Start: getting-started/quickstart.md
+      - Python Quick Start: getting-started/quickstart.md
+      - Rust Quick Start: getting-started/rust.md
       - Units and Conventions: getting-started/conventions.md
-      - Data Files: getting-started/datafiles.md
-      - Data Directories: getting-started/datadirs.md
-      - Downloads and Refresh: getting-started/datadownloads.md
-      - Data Coverage: getting-started/datacoverage.md
+      - Data Management:
+          - Overview: getting-started/datafiles.md
+          - Data Directories: getting-started/datadirs.md
+          - Downloads and Refresh: getting-started/datadownloads.md
+          - Data Coverage: getting-started/datacoverage.md
       - Troubleshooting & FAQ: getting-started/troubleshooting.md
   - Tutorials:
       - tutorials/index.md
@@ -199,7 +210,7 @@ nav:
       - Validation:
           - GMAT Comparison: guide/gmat_validation.md
       - References: guide/references.md
-  - API Reference:
+  - Python API:
       - api/index.md
       - Time: api/time.md
       - Quaternion: api/quaternion.md

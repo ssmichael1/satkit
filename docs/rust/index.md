@@ -1,6 +1,8 @@
-# Rust Quick Start
+# Rust guide
 
 satkit is a Rust library first; the Python package is a binding over it. This section covers using the crate directly. Everything in [Tutorials](../tutorials/index.md) and [Concepts](../guide/index.md) applies to both languages, since the models and conventions are the same; the pages here show the Rust API for each topic, with complete programs you can run.
+
+[Run the ISS example](../getting-started/rust.md){ .md-button }
 
 ## Add the crate
 
@@ -83,25 +85,13 @@ Fallible functions return a `Result` with the error type of their module, each a
 
 Some are `#[non_exhaustive]`, so a `match` on them needs a wildcard arm. All implement `std::error::Error + Send + Sync`, so in an application `Box<dyn std::error::Error>` (as in the examples) or `anyhow::Result` collects them with `?`. The crate-level `satkit::Error` is deprecated; use the module errors.
 
-## A first program
-
-```rust
---8<-- "examples/quickstart.rs"
-```
-
-```text
-$ cargo run --example quickstart
-ISS (ZARYA) at 2024-01-01T12:46:00.000000Z
-  latitude -51.019 deg, longitude -17.397 deg, altitude 441.6 km
-```
-
 ## Examples
 
 Every program on these pages is a file in [`examples/`](https://github.com/ssmichael1/satkit/tree/main/examples) of the repository, compiled in CI, and runnable from a checkout with `cargo run --example <name>`:
 
 | Page | Example | Needs |
 |---|---|---|
-| this page | `quickstart` | EOP for the TEME → ITRF rotation |
+| [Rust Quick Start](../getting-started/rust.md) | `quickstart` | EOP for the TEME → ITRF rotation |
 | [Time and Time Scales](time.md) | `time_scales`, `chrono_interop`, `jiff_interop` | EOP for UT1 only; `chrono_interop` needs `--features chrono`, `jiff_interop` needs `--features jiff` |
 | [Coordinate Frames](frames.md) | `frames` | EOP for exact ITRF rotations |
 | [SGP4, TLEs and OMMs](sgp4.md) | `sgp4_tle` | EOP for the TEME → ITRF / GCRF rotations |

@@ -450,9 +450,43 @@ def make_frame_diagrams():
     savefig(fig, "frames_burn_comparison")
 
 
+def make_ground_track():
+    """Plot the first three ISS revolutions from the Quick Start TLE."""
+    import cartopy.crs as ccrs
+    import cartopy.feature as cfeature
+    import satkit as sk
+
+    tle = sk.TLE.from_lines([
+        "ISS (ZARYA)",
+        "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9009",
+        "2 25544  51.6432 351.4697 0007417 130.5364 329.6482 15.48915330299350",
+    ], check_checksum=True)[0]
+    times = [tle.epoch + sk.duration.from_days(d)
+             for d in np.linspace(0, 3 / tle.mean_motion, 901)]
+    pos, _ = sk.sgp4(tle, times)
+    rotations = sk.frametransform.rotation(sk.frame.TEME, sk.frame.ITRF, times)
+    track = [sk.itrfcoord(q * p) for q, p in zip(rotations, pos)]
+    lon = np.array([c.longitude_deg for c in track])
+    lat = np.array([c.latitude_deg for c in track])
+
+    fig, ax = plt.subplots(figsize=(12, 4), subplot_kw={"projection": ccrs.PlateCarree()})
+    ax.set_extent([-180, 180, -60, 60], crs=ccrs.PlateCarree())
+    fig.set_facecolor("#101f37")
+    ax.set_facecolor("#101f37")
+    ax.add_feature(cfeature.LAND.with_scale("110m"), facecolor="#334e68")
+    ax.gridlines(color="#92b5cb", linewidth=0.4, alpha=0.35)
+    ax.spines["geo"].set_visible(False)
+    # Split at the date line so the track never cuts across the map.
+    for segment in np.split(np.arange(len(track)), np.where(abs(np.diff(lon)) > 180)[0] + 1):
+        ax.plot(lon[segment], lat[segment], color="#67e8f9", linewidth=1.8)
+    ax.scatter(lon[-1], lat[-1], color="#ffbf69", edgecolor="#101f37", s=95, zorder=3)
+    savefig(fig, "iss_ground_track")
+
+
 if __name__ == "__main__":
     os.makedirs(IMAGES, exist_ok=True)
     print("Generating SVG plots...")
+    make_ground_track()
     make_density_plot()
     make_force_plot()
     make_frame_diagrams()

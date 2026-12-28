@@ -1,77 +1,88 @@
+---
+hide:
+  - navigation
+  - toc
+---
+
 # SatKit
 
-**Satellite astrodynamics in Rust, with full Python bindings.**
+**Satellite astrodynamics for Rust and Python** · [Version @SATKIT_VERSION@](migration.md)
 
-![PyPI - Version](https://img.shields.io/pypi/v/satkit)
-![PyPI - Downloads](https://img.shields.io/pypi/dm/satkit)
-![PyPI - Python Version](https://img.shields.io/pypi/pyversions/satkit)
-[![Crates.io](https://img.shields.io/crates/v/satkit)](https://crates.io/crates/satkit)
-[![docs.rs](https://img.shields.io/docsrs/satkit)](https://docs.rs/satkit)
-![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
+Predict a satellite’s position, find its next pass over a ground station, or plan an orbital maneuver. Both languages use the same Rust implementation.
 
-📚 **API documentation:** [**Python**](api/index.md) on this site · [**Rust**](https://docs.rs/satkit) on docs.rs, with a [Rust guide](rust/index.md) on this site.
+[Python quick start](getting-started/quickstart.md){ .md-button .md-button--primary }
+[Rust quick start](getting-started/rust.md){ .md-button }
 
-SatKit is a high-performance orbital mechanics library written in Rust with complete Python bindings via PyO3. It handles coordinate transforms, orbit propagation, time systems, gravity models, atmospheric density, and JPL ephemerides — everything needed for satellite astrodynamics work.
+<figure markdown>
+  ![Three westward-shifting ISS ground tracks between 52° south and 52° north](images/iss_ground_track.svg)
+  <figcaption markdown>Three ISS orbits from 12:00 UTC on January 1, 2024. The gold dot marks the final position. [Plot a ground track](tutorials/two-line-element-set.py).</figcaption>
+</figure>
 
-Pre-built wheels are available for **Linux** (x86_64, aarch64), **macOS** (Apple silicon), and **Windows** (x86_64) on Python 3.11–3.15; Intel Macs build from source or use conda-forge.
+## What would you like to do?
 
-## Quick Start
+<div class="grid cards" markdown>
 
-```bash
-pip install satkit        # or: conda install -c conda-forge satkit
-```
+-   **[Propagate an orbit](tutorials/sgp4-vs-numerical-propagation.py)**
 
-For Rust, `cargo add satkit`; the [Rust section](rust/index.md) covers the Cargo features and has an example program per topic.
+    Compare SGP4 with numerical integration from the same initial state.
 
-SGP4, the bundled gravity models and time conversions other than UT1 work offline. UT1 falls back to UTC without Earth orientation data. The IERS nutation tables and gravity models are compiled into the package. The JPL ephemeris, Earth orientation and space weather are downloaded on first use — see [Data Files](getting-started/datafiles.md).
+-   **[Transform coordinates](tutorials/coordinate-frames.py)**
 
-```python
-import satkit as sk
+    Convert inertial positions to Earth-fixed and local coordinates.
 
-tle = sk.TLE.from_lines([
-    "ISS (ZARYA)",
-    "1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9009",
-    "2 25544  51.6432 351.4697 0007417 130.5364 329.6482 15.48915330299350"
-], check_checksum=True)[0]
+-   **[Predict ground contacts](tutorials/satellite-ground-contacts.py)**
 
-pos, vel = sk.sgp4(tle, sk.time(2024, 1, 2))  # meters and m/s, TEME frame
-```
+    Find rise, culmination and set times for a ground station.
 
-The [Quick Start](getting-started/quickstart.md) continues from here to a ground track and a numerical propagation.
+-   **[Plan a maneuver](tutorials/orbit-maneuvers.py)**
 
-## Features
+    Apply an impulsive burn or model a continuous thrust arc.
 
-- **Coordinate frames** — the full IERS 2010 reduction (IAU 2006/2000A) between ITRF, GCRF, TEME, CIRS, TIRS and geodetic coordinates, with Earth orientation parameters, plus ENU / NED and geodesic distance: [Coordinate Frames](tutorials/coordinate-frames.py)
-- **Numerical propagation** — adaptive Runge-Kutta, RODAS4 and Gauss-Jackson 8 integrators with dense output and the state transition matrix: [ODE Integrators](guide/integrators.md), [State Vectors, STM & Covariance](guide/satstate.md)
-- **Force models** — EGM2008 / EGM96 / JGM gravity to degree 70 with solid tides, Sun and Moon from JPL DE440, NRLMSISE-00 drag with automatic space weather, solar radiation pressure and relativity: [Force Model](guide/forces.md), validated against [GMAT](guide/gmat_validation.md)
-- **SGP4, Kepler and Lambert** — TLE / OMM propagation and TLE fitting, two-body propagation, multi-revolution Lambert targeting: [TLEs, SGP4 & OMMs](guide/tle.md), [Keplerian Elements](guide/kepler.md), [Lambert's Problem](guide/lambert.md)
-- **Time systems** — UTC, TAI, TT, TDB, UT1 and GPS with full leap-second handling: [Time Systems](tutorials/time-systems.py)
-- **Solar system** — JPL DE440/441 ephemerides, fast analytic Sun / Moon models, sunrise / sunset and Moon phase: [Planetary Ephemerides](tutorials/planetary-ephemerides.py)
+-   **[Fit a TLE](tutorials/tle-fitting.py)**
 
-## Quick Links
+    Estimate mean elements from a series of position and velocity measurements.
 
-| | |
-|---|---|
-| **[Installation](getting-started/installation.md)** | Install from PyPI or build from source |
-| **[Quick Start](getting-started/quickstart.md)** | Times, frames, SGP4 and numerical propagation in four steps |
-| **[Units and Conventions](getting-started/conventions.md)** | Meters, radians, UTC, TEME and GCRF: what every function assumes |
-| **[Data Files](getting-started/datafiles.md)** | What is compiled in, what is downloaded, and when |
-| **[Tutorials](tutorials/index.md)** | Worked examples as executed notebooks, from basics to orbit fits |
-| **[Concepts](guide/index.md)** | The models and algorithms behind the API, and how they are validated |
-| **[API Reference](api/index.md)** | Full Python API documentation |
-| **[References](guide/references.md)** | Sources for every model and algorithm |
-| **[Rust](rust/index.md)** | Using the Rust crate: features, data, logging, and runnable examples |
-| **[Rust API (docs.rs)](https://docs.rs/satkit/)** | Rust API reference |
-| **[Migrating](migration.md)** and **[Changelog](https://github.com/ssmichael1/satkit/blob/main/CHANGELOG.md)** | What changed between releases |
-| **[GitHub](https://github.com/ssmichael1/satkit)** | Source code and issue tracker |
+-   **[Propagate uncertainty](tutorials/covariance-propagation.py)**
+
+    Follow a position and velocity covariance along an orbit.
+
+</div>
+
+[All tutorials](tutorials/index.md) · [Concepts](guide/index.md) · [Python API](api/index.md) · [Rust guide](rust/index.md) · [Rust API](https://docs.rs/satkit/)
+
+## Install and run
+
+=== "Python"
+
+    ```bash
+    python -m pip install satkit
+    ```
+
+    [Compute a ground track](getting-started/quickstart.md) or see [other installation options](getting-started/installation.md).
+
+=== "Rust"
+
+    ```bash
+    cargo new iss
+    cd iss
+    cargo add satkit
+    ```
+
+    [Add the ISS program](getting-started/rust.md) to `src/main.rs` and run `cargo run`.
+
+SGP4 works offline. Earth-fixed coordinates and UT1 use Earth orientation data. Numerical propagation also downloads a JPL ephemeris on first use. See [Data files](getting-started/datafiles.md) for offline setup and [Units and conventions](getting-started/conventions.md) for frames and time scales.
+
+## Accuracy and validation
+
+In seven-day tests from low Earth orbit to geostationary orbit, maximum position differences from NASA GMAT ranged from **2 to 13 cm** with matched low-degree gravity and Sun and Moon forces. The [GMAT comparison](guide/gmat_validation.md) describes the test conditions and separate drag cases.
 
 ## Questions, bugs and contributions
 
 Report an error in the code or the calculations, ask a question, or suggest an API improvement on the [GitHub issue tracker](https://github.com/ssmichael1/satkit/issues). Contributions are welcome; see [CONTRIBUTING](https://github.com/ssmichael1/satkit/blob/main/CONTRIBUTING.md).
 
-## Citing satkit
+## Citing SatKit
 
-If satkit contributes to published work, please cite the repository, with the version you used:
+If SatKit contributes to published work, please cite the repository, with the version you used:
 
 ```bibtex
 @software{satkit,
@@ -81,7 +92,7 @@ If satkit contributes to published work, please cite the repository, with the ve
 }
 ```
 
-The models satkit implements have their own sources, listed under [References](guide/references.md); some downloaded data sets ask to be cited as well (see [Data Files](getting-started/datafiles.md)).
+The models SatKit implements have their own sources, listed under [References](guide/references.md); some downloaded data sets ask to be cited as well (see [Data Files](getting-started/datafiles.md)).
 
 ## Author
 

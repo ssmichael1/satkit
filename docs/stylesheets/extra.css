@@ -116,3 +116,25 @@
 [data-md-color-scheme="slate"] .jupyter-wrapper .jp-RenderedText[data-mime-type="application/vnd.jupyter.stderr"] {
     border-left-color: #fbbf24;
 }
+
+/* Keep the landing page readable when both sidebars are hidden. */
+.md-content__inner:has(img[src$="iss_ground_track.svg"]) {
+    max-width: 52rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+}
+.md-typeset img[src$="iss_ground_track.svg"] {
+    width: 100%;
+    border-radius: 0.5rem;
+}
+
+/* The navy header color is too dark for outlined buttons on slate. */
+[data-md-color-scheme="slate"] .md-typeset .md-button {
+    color: #67e8f9;
+}
+[data-md-color-scheme="slate"] .md-typeset .md-button--primary,
+[data-md-color-scheme="slate"] .md-typeset .md-button:is(:hover, :focus) {
+    background-color: #22d3ee;
+    border-color: #22d3ee;
+    color: #0f1a33;
+}

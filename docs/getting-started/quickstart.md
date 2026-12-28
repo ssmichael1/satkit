@@ -1,6 +1,6 @@
-# Quick Start
+# Python Quick Start
 
-Four short steps that cover the core of the Python package: a time, a place on the Earth, an SGP4 propagation with a ground track, and a numerical propagation. Each block continues from the one before. For Rust, see the [Rust Quick Start](../rust/index.md).
+Four short steps that cover the core of the Python package: a time, a place on the Earth, an SGP4 propagation with a ground track, and a numerical propagation. Each block continues from the one before. For Rust, see the [Rust Quick Start](rust.md).
 
 ```bash
 pip install satkit
