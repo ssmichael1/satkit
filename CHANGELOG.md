@@ -9,6 +9,7 @@ Only recent releases are listed. Older entries are in this file's git history (`
 - **Breaking (Python)** `propresult.interp(times, output_phi=True)` returns two arrays of shapes `(N, 6)` and `(N, 6, 6)` in place of a list of pairs. Propagation accepts `settings=` and `properties=`. The old keyword names and `duration_secs=` / `duration_days=` are deprecated. Frame rotations and state transforms accept `approximate=True`, and `time.from_datetime64` reads a NumPy UTC scalar. See [migration](docs/migration.md#unreleased-python-changes) ([#326](https://github.com/ssmichael1/satkit/pull/326))
 - Python bindings share duration and vector validation, scalar and batch time evaluation, and NumPy matrix conversion across propagation, frame transforms and ephemerides ([#327](https://github.com/ssmichael1/satkit/pull/327))
 - Python frame transforms reuse rotations across satellites at each epoch, SGP4 writes directly into output buffers, and propagation and batch interpolation release the GIL during Rust computation ([#328](https://github.com/ssmichael1/satkit/pull/328))
+- Python speeds up dense state-only interpolation after propagation with a state transition matrix, runs large SGP4 catalogs in parallel and speeds up time conversion for lists, tuples and NumPy microsecond arrays ([#329](https://github.com/ssmichael1/satkit/pull/329))
 
 ### Added
 

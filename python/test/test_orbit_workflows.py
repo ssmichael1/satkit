@@ -241,3 +241,76 @@ def test_shared_state_and_interpolators_across_threads(tle):
         for future in futures:
             for actual, reference in zip(future.result(), expected, strict=True):
                 np.testing.assert_array_equal(actual, reference)
+
+
+@pytest.mark.parametrize("integrator", [
+    sk.integrator.rkv98, sk.integrator.rkv87, sk.integrator.rkv65, sk.integrator.rkts54,
+])
+@pytest.mark.parametrize("seconds", [1800, -1800])
+def test_state_only_interpolation_matches_full_stm(tle, integrator, seconds):
+    t = tle.epoch
+    state = sk.satstate.from_tle(tle, t)
+    result = sk.propagate(
+        state.to_pv(), t, duration=seconds, output_phi=True,
+        settings=sk.propsettings(integrator=integrator),
+    )
+    end = t + timedelta(seconds=seconds)
+    grid = sk.time.linspace(t, end, 2049)
+    for times in ([], grid[:3], grid):
+        states = result.interp(times)
+        expected, phi = result.interp(times, output_phi=True)
+        assert states.shape == (len(times), 6)
+        assert phi.shape == (len(times), 6, 6)
+        np.testing.assert_array_equal(states, expected)
+
+    with pytest.raises(ValueError) as full:
+        result.interp([*grid, t + timedelta(days=1)], output_phi=True)
+    with pytest.raises(ValueError) as projected:
+        result.interp([*grid, t + timedelta(days=1)])
+    assert str(projected.value) == str(full.value)
+
+
+def test_parallel_catalog_order_errors_and_cache(tle):
+    deep = sk.TLE.from_lines(ISS_2021)[0]
+    deep.mean_motion = 1.0027
+    other = sk.TLE.from_lines(STARLINK_3118)[0].to_omm()
+    sources = [tle, deep, other] * 13
+    times = sk.time.linspace(tle.epoch, tle.epoch + timedelta(days=2), 513)
+    expected = [sk.sgp4(src, times, errflag=True) for src in sources[:3]]
+    for flags in (False, True):
+        arrays = sk.sgp4(sources, times, errflag=flags)
+        for i in range(len(sources)):
+            for j, array in enumerate(arrays):
+                np.testing.assert_array_equal(array[i], expected[i % 3][j])
+
+    invalid = sk.TLE.from_lines(ISS_2021)[0]
+    invalid.ephem_type = 4
+    sources[7] = sources[35] = invalid
+    with pytest.raises(RuntimeError, match="element set 7 of the list"):
+        sk.sgp4(sources, times)
+    p, v, codes = sk.sgp4(sources, times, errflag=True)
+    for i in (7, 35):
+        assert np.isnan(p[i]).all() and np.isnan(v[i]).all()
+        assert (codes[i] == int(sk.sgp4_error.unsupported)).all()
+    np.testing.assert_array_equal(p[8], expected[2][0])
+    deep.mean_motion = 1.003
+    updated, _, _ = sk.sgp4(sources[:33], times, errflag=True)
+    np.testing.assert_array_equal(updated[1], sk.sgp4(deep, times)[0])
+
+
+def test_time_sequence_snapshot_during_datetime_conversion():
+    from datetime import datetime, timezone
+
+    class MutatingDatetime(datetime):
+        def utcoffset(self):
+            values.clear()
+            return super().utcoffset()
+
+    t = sk.time(2024, 1, 1)
+    values = [t, MutatingDatetime(2024, 1, 1, tzinfo=timezone.utc), t.to_datetime64()]
+    expected = sk.frametransform.gmst([t, t, t])
+    np.testing.assert_array_equal(sk.frametransform.gmst(values), expected)
+    assert not values
+    for seq in ([t, None], (t, None)):
+        with pytest.raises(TypeError, match="Not a list or tuple"):
+            sk.frametransform.gmst(seq)
