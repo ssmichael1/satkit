@@ -19,6 +19,7 @@ on:
       - "mkdocs.yml"
       - "python/satkit/*.pyi"
       - "tools/griffe_overloads.py"
+      - "tools/docs_version.py"
       - ".github/workflows/docs-check.yml"
   workflow_dispatch:
 

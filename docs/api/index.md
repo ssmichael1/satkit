@@ -1,87 +1,91 @@
-# API Reference
+# Python API Reference
 
-Python API documentation for satkit, auto-generated from type stubs.
+Find signatures, parameters and return values for the Python bindings. Start with the [Python Quick Start](../getting-started/quickstart.md) for a complete example, or check [Units and Conventions](../getting-started/conventions.md) before working with arrays.
 
-## Time & Duration
+<div class="topic-index" markdown="1">
 
-| Symbol | Description |
-|--------|-------------|
-| [`time`](time.md) | Representation of an instant in time with multiple time scales |
-| [`duration`](time.md#satkit.duration) | Time duration for arithmetic with `time` objects |
-| [`timescale`](time.md#satkit.timescale) | Enumeration of supported time scales (UTC, TAI, TT, etc.) |
-| [`weekday`](time.md#satkit.weekday) | Day of the week, as returned by `time.weekday` |
+## Time & duration
 
-## Attitude & Coordinates
+- [Time](time.md)
+  Represent an instant with `time` and select a [timescale](time.md#satkit.timescale).
+- [Duration](time.md#satkit.duration)
+  Add an interval to an instant or measure elapsed time.
+- [Weekday](time.md#satkit.weekday)
+  Interpret the value returned by `time.weekday`.
 
-| Symbol | Description |
-|--------|-------------|
-| [`quaternion`](quaternion.md) | Unit quaternion for 3D rotations |
-| [`itrfcoord`](itrfcoord.md) | ITRF coordinate with geodetic ↔ Cartesian conversion |
-| [`geodetic`](itrfcoord.md#satkit.geodetic) | Geodetic latitude, longitude and height with named fields |
-| [`frame`](frame.md) | Coordinate reference frame identifier (GCRF, ITRF, RTN, NTW, LVLH, …) |
-| [`frametransform`](frametransform.md) | Coordinate frame rotation functions |
+## Attitude & coordinates
 
-## SGP4 and Element Sets
+- [Frame transforms](frametransform.md)
+  Rotate vectors or transform position and velocity together.
+- [Reference frames](frame.md)
+  Choose an inertial, Earth-fixed or satellite-local `frame`.
+- [ITRF coordinates](itrfcoord.md)
+  Convert between Cartesian coordinates and [geodetic](itrfcoord.md#satkit.geodetic) latitude, longitude and height.
+- [Quaternions](quaternion.md)
+  Compose and interpolate three-dimensional rotations.
 
-| Symbol | Description |
-|--------|-------------|
-| [`TLE`](tle.md) | Two-Line Element set representation |
-| [`sgp4`](tle.md#satkit.sgp4) | SGP4 orbit propagation from TLE/OMM |
-| [`sgp4_error`](tle.md#satkit.sgp4_error), [`sgp4_gravconst`](tle.md#satkit.sgp4_gravconst), [`sgp4_opsmode`](tle.md#satkit.sgp4_opsmode) | SGP4 error codes, gravity constants and ops modes |
-| [`tlefitstatus`](tle.md#satkit.tlefitstatus) | Termination status of `TLE.fit_from_states` |
-| [`OMMDict`](tle.md#satkit.OMMDict) | The keys of an OMM dictionary |
-| [`TLEFitResult`](tle.md#satkit.TLEFitResult) | The fit summary returned by `TLE.fit_from_states` |
-| [`omm_from_url`, `omm_from_file`, `omm_from_text`](tle.md#satkit.omm_from_url) | Read OMMs (JSON, XML, CSV) as dictionaries |
-| [`TLEWarning`](tle.md#satkit.TLEWarning) | Warning for a TLE record skipped with `on_error="warn"` |
+## SGP4 and element sets
 
-## Numerical Propagation
+- [Two-line element sets](tle.md)
+  Parse a `TLE` and handle skipped records with [TLEWarning](tle.md#satkit.TLEWarning).
+- [SGP4 propagation](tle.md#satkit.sgp4)
+  Choose [gravity constants](tle.md#satkit.sgp4_gravconst) and [operation mode](tle.md#satkit.sgp4_opsmode), then check [error codes](tle.md#satkit.sgp4_error).
+- [OMM dictionaries](tle.md#satkit.OMMDict)
+  Load mean elements using [omm_from_url](tle.md#satkit.omm_from_url), [omm_from_file](tle.md#satkit.omm_from_file) or [omm_from_text](tle.md#satkit.omm_from_text).
+- [TLE fit results](tle.md#satkit.TLEFitResult)
+  Inspect the fitted elements and [termination status](tle.md#satkit.tlefitstatus) from `TLE.fit_from_states`.
 
-| Symbol | Description |
-|--------|-------------|
-| [`propagate`](satprop.md) | High-precision numerical orbit propagation |
-| [`propresult`](satprop.md#satkit.propresult) | Propagation result: final state, dense-output interpolation, statistics |
-| [`propsettings`](satprop.md#satkit.propsettings) | Propagator configuration |
-| [`integrator`](satprop.md#satkit.integrator), [`tidemodel`](satprop.md#satkit.tidemodel) | Integrator and solid-tide model selection |
-| [`propstats`](satprop.md#satkit.propstats) | Step and force-evaluation counts of a propagation |
-| [`satproperties`](satprop.md#satkit.satproperties) | Drag, radiation-pressure (cannonball / ECOM) and thrust properties |
-| [`ecomparams`](satprop.md#satkit.ecomparams) | ECOM empirical solar-radiation-pressure coefficients |
-| [`thrust`](satprop.md#satkit.thrust) | Continuous-thrust arc |
-| [`satstate`](satstate.md) | Satellite state with built-in propagation |
+## Numerical propagation
 
-## Ephemeris Messages
+- [Propagate an orbit](satprop.md)
+  Integrate a Cartesian state with `propagate`.
+- [Propagation settings](satprop.md#satkit.propsettings)
+  Set tolerances and choose an [integrator](satprop.md#satkit.integrator) and [tide model](satprop.md#satkit.tidemodel).
+- [Satellite properties](satprop.md#satkit.satproperties)
+  Configure drag, radiation pressure, [ECOM coefficients](satprop.md#satkit.ecomparams) and [thrust arcs](satprop.md#satkit.thrust).
+- [Propagation results](satprop.md#satkit.propresult)
+  Interpolate states and inspect [step and force evaluation counts](satprop.md#satkit.propstats).
+- [Satellite state](satstate.md)
+  Propagate a `satstate` with maneuvers and covariance.
 
-| Symbol | Description |
-|--------|-------------|
-| [`OEM`](oem.md), [`OEMSegment`](oem.md#satkit.OEMSegment) | CCSDS Orbit Ephemeris Message reader, writer and interpolator |
-| [`OEMCovariance`](oem.md#satkit.OEMCovariance) | The keys of an OEM covariance dictionary |
+## Ephemeris messages
 
-## Two-Body Orbits and Transfers
+- [Orbit ephemeris messages](oem.md)
+  Read or write a CCSDS `OEM` and interpolate an [OEMSegment](oem.md#satkit.OEMSegment).
+- [OEM covariance](oem.md#satkit.OEMCovariance)
+  Look up the fields in a covariance record.
 
-| Symbol | Description |
-|--------|-------------|
-| [`kepler`](kepler.md) | Keplerian orbital elements |
-| [`lambert`](lambert.md) | Lambert two-point boundary value problem solver |
+## Two-body orbits and transfers
 
-## Environment Models
+- [Keplerian elements](kepler.md)
+  Convert between orbital elements and Cartesian states.
+- [Lambert solver](lambert.md)
+  Find transfer velocities for two positions and a flight time.
 
-| Symbol | Description |
-|--------|-------------|
-| [`sun`](sun.md) | Sun position, sunrise/sunset, shadow function |
-| [`moon`](moon.md) | Moon position, illumination, phase, rise/set and phase times |
-| [`planets`](planets.md) | Low-precision planetary ephemerides |
-| [`density`](density.md) | NRLMSISE-00 atmospheric density model |
-| [`spaceweather`](spaceweather.md) | Space-weather indices ($F_{10.7}$, $A_p$) and their coverage |
-| [`eop`](eop.md) | Earth Orientation Parameters (UT1 − UTC, polar motion) and their coverage |
-| [`gravity`](gravity.md) | Earth gravity acceleration |
-| [`gravmodel`](gravity.md#satkit.gravmodel) | Gravity model selection enum |
-| [`gravity_and_partials`](gravity.md#satkit.gravity_and_partials) | Gravity acceleration and its 3×3 position gradient |
-| [`nrlmsise00`](density.md#satkit.nrlmsise00) | NRLMSISE-00 density from altitude (km) and latitude / longitude (degrees) |
-| [`solarsystem`](jplephem.md#satkit.solarsystem) | Solar-system bodies for `jplephem` queries |
-| [`jplephem`](jplephem.md) | High-precision JPL planetary ephemerides |
+## Environment models
+
+- [Earth gravity](gravity.md)
+  Select a [gravity model](gravity.md#satkit.gravmodel) and compute acceleration and its [position gradient](gravity.md#satkit.gravity_and_partials).
+- [Atmospheric density](density.md)
+  Estimate density with [nrlmsise00](density.md#satkit.nrlmsise00) using altitude in kilometers and angles in degrees.
+- [Space weather](spaceweather.md)
+  Query solar flux, geomagnetic indices and data coverage.
+- [Earth orientation](eop.md)
+  Look up UT1 − UTC, polar motion and table coverage.
+- [Sun](sun.md)
+  Compute the Sun’s position, rise and set times, and Earth’s shadow.
+- [Moon](moon.md)
+  Find the Moon’s position, illumination, phase and rise and set times.
+- [Planetary positions](planets.md)
+  Estimate planet positions with analytical models.
+- [JPL ephemerides](jplephem.md)
+  Query precise positions and velocities for [solar system bodies](jplephem.md#satkit.solarsystem).
 
 ## Utilities
 
-| Symbol | Description |
-|--------|-------------|
-| [`consts`](consts.md) | Physical and astrodynamic constants |
-| [`utils`](utils.md) | Utility functions (data file management, etc.) |
+- [Constants](consts.md)
+  Look up physical constants and orbital parameters.
+- [Data management](utils.md)
+  Locate the data directory and refresh downloaded files.
+
+</div>

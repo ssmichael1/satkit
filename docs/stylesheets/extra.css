@@ -3,15 +3,36 @@
     --md-code-font: "JetBrains Mono", SFMono-Regular, Consolas, monospace;
 }
 
+/* Material uses a 20px root at standard widths and scales up on wide screens. */
+@media screen {
+    .md-content__inner.md-typeset {
+        font-size: 0.9rem;
+    }
+    .md-typeset h2 {
+        font-size: 1.4rem;
+    }
+    .md-typeset code {
+        font-size: 0.889em;
+    }
+    .md-typeset pre > code {
+        font-size: 0.8rem;
+    }
+    .md-tabs__link,
+    .md-nav,
+    .md-nav__link .md-typeset {
+        font-size: 0.75rem;
+    }
+}
+
 /* "Deep Space" palette — light mode */
 [data-md-color-scheme="default"] {
     --md-primary-fg-color: #1a2744;
     --md-primary-fg-color--light: #2d3f66;
     --md-primary-fg-color--dark: #0f1a33;
-    --md-accent-fg-color: #0891b2;
+    --md-accent-fg-color: #0e7490;
     --md-default-bg-color: #fafbfc;
     --md-default-fg-color--light: #475569;
-    --md-typeset-a-color: #0891b2;
+    --md-typeset-a-color: #0e7490;
 }
 
 /* Cool code block backgrounds — light mode */
@@ -23,7 +44,7 @@
 /* Admonition accent — light mode */
 [data-md-color-scheme="default"] .md-typeset .admonition,
 [data-md-color-scheme="default"] .md-typeset details {
-    border-color: #0891b2;
+    border-color: #0e7490;
 }
 
 /* "Deep Space" palette — dark mode */
@@ -115,4 +136,164 @@
 }
 [data-md-color-scheme="slate"] .jupyter-wrapper .jp-RenderedText[data-mime-type="application/vnd.jupyter.stderr"] {
     border-left-color: #fbbf24;
+}
+
+/* Keep the landing page readable when both sidebars are hidden. */
+.md-content__inner:has(> .satkit-hero) {
+    max-width: 52rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+}
+.md-content__inner:has(> .satkit-hero) h1 {
+    color: var(--md-default-fg-color);
+    font-size: clamp(2rem, 5vw, 2.6rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    margin-bottom: 0.35rem;
+}
+.md-content__inner:has(> .satkit-hero) h1 + p {
+    margin-top: 0;
+}
+.satkit-hero {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    align-items: center;
+    gap: 1rem;
+}
+.orbit-illustration {
+    --globe-light: #f8fcff;
+    --globe-shadow: #cde8fa;
+    --orbit-blue: #3158b6;
+    --orbit-teal: #00877e;
+    --orbit-cyan: #008bc3;
+    width: 100%;
+    display: block;
+}
+[data-md-color-scheme="slate"] .orbit-illustration {
+    --globe-light: #1e3853;
+    --globe-shadow: #101b31;
+    --orbit-blue: #99afff;
+    --orbit-teal: #55e6bf;
+    --orbit-cyan: #56ceff;
+}
+@media (max-width: 52em) {
+    .satkit-hero {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+    .satkit-hero .orbit-illustration {
+        max-width: 14rem;
+        margin: auto;
+    }
+}
+.md-typeset .grid.cards .twemoji {
+    font-size: 1rem;
+    margin-right: 0.2rem;
+    vertical-align: middle;
+}
+
+/* Cyan marks the current section against either navy header. */
+.md-tabs__item--active {
+    box-shadow: inset 0 -3px #22d3ee;
+}
+.md-tabs__item--active .md-tabs__link {
+    font-weight: 600;
+}
+
+/* Keep scrolling and copy controls inside the rounded code block. */
+.md-typeset div.highlight > pre {
+    border: 1px solid var(--md-default-fg-color--lightest);
+    border-radius: 0.35rem;
+}
+.md-typeset div.highlight > pre > code {
+    border-radius: inherit;
+}
+
+/* The navy header color is too dark for outlined buttons on slate. */
+[data-md-color-scheme="slate"] .md-typeset .md-button {
+    color: #67e8f9;
+}
+[data-md-color-scheme="slate"] .md-typeset .md-button--primary,
+[data-md-color-scheme="slate"] .md-typeset .md-button:is(:hover, :focus) {
+    background-color: #22d3ee;
+    border-color: #22d3ee;
+    color: #0f1a33;
+}
+
+/* Keep topic titles and summaries together as the sidebars appear or collapse. */
+.md-typeset .topic-index > ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0.9rem 1.4rem;
+    margin-inline: 0;
+    list-style: none;
+}
+.md-typeset .topic-index > ul > li {
+    margin: 0;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--md-default-fg-color--lightest);
+    color: var(--md-default-fg-color--light);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+.md-typeset .topic-index li > a:first-child {
+    display: block;
+    margin-bottom: 0.2rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+/* Keep desktop section labels distinct from the links beneath them. */
+@media screen and (min-width: 76.25em) {
+    .md-sidebar .md-nav__link {
+        margin-top: 0.65rem;
+        line-height: 1.45;
+    }
+    .md-sidebar--primary .md-nav__item--nested > label.md-nav__link {
+        font-weight: 600;
+    }
+    .md-sidebar .md-nav__link--active {
+        font-weight: 600;
+    }
+}
+@media screen and (min-width: 90em) {
+    .md-sidebar {
+        width: 13.5rem;
+    }
+}
+
+/* A separate disclosure button leaves each parent heading navigable. */
+.md-sidebar--secondary .toc-group {
+    position: relative;
+}
+.toc-group > .md-nav__link {
+    padding-right: 1.45rem;
+    font-weight: 600;
+}
+.toc-toggle {
+    position: absolute;
+    top: -0.12rem;
+    right: 0;
+    width: 1.35rem;
+    height: 1.35rem;
+    cursor: pointer;
+    color: var(--md-default-fg-color--light);
+}
+.toc-toggle:is(:hover, :focus-visible) {
+    color: var(--md-accent-fg-color);
+}
+.toc-toggle::after {
+    content: "";
+    display: inline-block;
+    width: 0.33rem;
+    height: 0.33rem;
+    border-right: 2px solid;
+    border-bottom: 2px solid;
+    transform: rotate(-45deg);
+}
+.toc-toggle[aria-expanded="true"]::after {
+    transform: translateY(-0.08rem) rotate(45deg);
+}
+.toc-toggle[aria-expanded="false"] + nav {
+    display: none;
 }

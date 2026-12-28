@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="orbit-illustration" viewBox="-250 -205 500 410" aria-hidden="true" fill="none">
+  <defs>
+    <linearGradient id="meridian" x1="0" y1="0" x2="1" y2="0.8">
+      <stop stop-color="#4779d5"/>
+      <stop offset="1" stop-color="#00b6aa"/>
+    </linearGradient>
+    <radialGradient id="globe" cx="32%" cy="25%" r="80%">
+      <stop stop-color="var(--globe-light)"/>
+      <stop offset="1" stop-color="var(--globe-shadow)"/>
+    </radialGradient>
+    <g id="orbit-paths" stroke-width="2.4">
+      <ellipse rx="248" ry="66" transform="rotate(-27)" stroke="var(--orbit-blue)"/>
+      <ellipse rx="205" ry="79" transform="rotate(34)" stroke="var(--orbit-teal)"/>
+      <ellipse rx="190" ry="55" transform="rotate(-75)" stroke="var(--orbit-cyan)"/>
+    </g>
+  </defs>
+  <use href="#orbit-paths" opacity=".55"/>
+  <!-- Orthographic graticule, viewed along the equator with the polar axis tilted. -->
+  <g transform="rotate(18)">
+    <circle r="120" fill="url(#globe)" stroke="url(#meridian)" stroke-width="2"/>
+    <g stroke="url(#meridian)" stroke-width="1.15">
+      <ellipse rx="23.41" ry="120"/>
+      <ellipse rx="45.92" ry="120"/>
+      <ellipse rx="66.67" ry="120"/>
+      <ellipse rx="84.85" ry="120"/>
+      <ellipse rx="99.78" ry="120"/>
+      <ellipse rx="110.87" ry="120"/>
+      <ellipse rx="117.69" ry="120"/>
+      <path d="M0 -120V120 M-120 0H120
+               M-117.69 -23.41H117.69 M-117.69 23.41H117.69
+               M-110.87 -45.92H110.87 M-110.87 45.92H110.87
+               M-99.78 -66.67H99.78 M-99.78 66.67H99.78
+               M-84.85 -84.85H84.85 M-84.85 84.85H84.85
+               M-66.67 -99.78H66.67 M-66.67 99.78H66.67
+               M-45.92 -110.87H45.92 M-45.92 110.87H45.92
+               M-23.41 -117.69H23.41 M-23.41 117.69H23.41"/>
+    </g>
+  </g>
+  <!-- Draw only the near half of each orbital plane over the globe. -->
+  <g stroke-width="3">
+    <g transform="rotate(-27)" stroke="var(--orbit-blue)">
+      <path d="M248 0A248 66 0 0 1 -248 0"/>
+      <circle cx="214.77" cy="33" r="7" fill="#ffbf69"/>
+    </g>
+    <g transform="rotate(34)" stroke="var(--orbit-teal)">
+      <path d="M205 0A205 79 0 0 0 -205 0"/>
+      <circle cx="-177.54" cy="-39.5" r="6" fill="var(--md-default-bg-color)"/>
+    </g>
+    <g transform="rotate(-75)" stroke="var(--orbit-cyan)">
+      <path d="M190 0A190 55 0 0 1 -190 0"/>
+      <circle cx="-164.54" cy="27.5" r="6" fill="var(--md-default-bg-color)"/>
+    </g>
+  </g>
+</svg>

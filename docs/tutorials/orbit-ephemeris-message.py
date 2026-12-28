@@ -95,9 +95,12 @@ print(f"first velocity: {seg.vel[0] / 1e3} km/s")
 # The plot compares the interpolated positions with the propagation the file was sampled from. The file was written with nine decimals of a kilometer, so nothing can agree to better than about a micrometer.
 
 # %%
+from pathlib import Path
 import matplotlib.pyplot as plt
-import scienceplots  # noqa: F401
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
+
+if Path("../satkit.mplstyle").is_file():
+    import scienceplots  # register the documentation styles
+    plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 # %config InlineBackend.figure_formats = ['svg']
 
 # One state, with the file's interpolation

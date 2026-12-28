@@ -33,8 +33,8 @@ import numpy as np
 # ISS TLE
 tle = sk.TLE.from_lines([
     "ISS (ZARYA)",
-    "1 25544U 98067A   24100.50000000  .00016717  00000-0  30233-3 0  9993",
-    "2 25544  51.6416 247.4627 0006703 130.5360 229.6208 15.49438695449041"
+    "1 25544U 98067A   24100.50000000  .00016717  00000-0  30233-3 0  9998",
+    "2 25544  51.6416 247.4627 0006703 130.5360 229.6208 15.49438695449045"
 ])[0]
 
 epoch = tle.epoch
@@ -113,9 +113,12 @@ print(f"  After 72 hours: {pos_diff[-1]:.0f} m")
 # ## Visualize the Divergence
 
 # %%
+from pathlib import Path
 import matplotlib.pyplot as plt
-import scienceplots  # noqa: F401
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
+
+if Path("../satkit.mplstyle").is_file():
+    import scienceplots  # register the documentation styles
+    plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 # %config InlineBackend.figure_formats = ['svg']
 
 fig, axes = plt.subplots(2, 1, figsize=(10, 8), sharex=True)

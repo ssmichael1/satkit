@@ -102,9 +102,12 @@ ssl._create_default_https_context = lambda: ssl.create_default_context(cafile=ce
 
 import satkit as sk
 import numpy as np
+from pathlib import Path
 import matplotlib.pyplot as plt
-import scienceplots  # noqa: F401
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
+
+if Path("../satkit.mplstyle").is_file():
+    import scienceplots  # register the documentation styles
+    plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 # %config InlineBackend.figure_formats = ['svg']
 
 import warnings
@@ -247,8 +250,6 @@ print(f"Speedup        : {t_exact / t_approx:5.0f}x faster")
 
 # %%
 import matplotlib.pyplot as plt
-import scienceplots  # noqa: F401
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 # %config InlineBackend.figure_formats = ['svg']
 from mpl_toolkits.mplot3d import Axes3D
 import matplotlib.dates as mdates
@@ -284,8 +285,6 @@ import satkit as sk
 import numpy as np
 import math as m
 import matplotlib.pyplot as plt
-import scienceplots  # noqa: F401
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 # %config InlineBackend.figure_formats = ['svg']
 from mpl_toolkits.mplot3d import Axes3D
 import matplotlib.dates as mdates
@@ -357,7 +356,7 @@ plt.show()
 # %%
 # ISS TLE (example epoch)
 line1 = '1 25544U 98067A   24167.50000000  .00016717  00000-0  10270-3 0  9002'
-line2 = '2 25544  51.6400 200.0000 0001000  90.0000 270.0000 15.49000000400000'
+line2 = '2 25544  51.6400 200.0000 0001000  90.0000 270.0000 15.49000000400002'
 tle = sk.TLE.from_lines([line1, line2])[0]
 print(f'TLE epoch: {tle.epoch}')
 

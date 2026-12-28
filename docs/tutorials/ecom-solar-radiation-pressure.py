@@ -44,13 +44,14 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import requests
-import scienceplots  # noqa: F401  (registers the "science" style)
 from scipy.optimize import least_squares
 from scipy.optimize._numdiff import approx_derivative
 
 import satkit as sk
 
-plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
+if Path("../satkit.mplstyle").is_file():
+    import scienceplots  # register the documentation styles
+    plt.style.use(["science", "no-latex", "../satkit.mplstyle"])
 
 PRN = 20                      # GPS satellite (PRN G20)
 START = dt.date(2024, 1, 1)   # first day of the window

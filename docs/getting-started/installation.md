@@ -10,7 +10,7 @@ python -m pip install satkit
 
 Requires Python 3.11 or newer. Wheels are on [PyPI](https://pypi.org/project/satkit/) for Linux (x86_64 and aarch64), Windows (x86_64), and macOS on Apple silicon (arm64). Intel Macs have no wheel: use conda-forge, or `pip install --no-binary satkit satkit` (needs a stable Rust toolchain, 1.89 or newer).
 
-That is the whole install (~10 MB). The IERS nutation tables and the gravity models to degree 70 are compiled into the package, so gravity, SGP4, time scales, Keplerian propagation and Lambert targeting work immediately, with no data directory and no network.
+That is the whole install (~10 MB). The IERS nutation tables and the gravity models to degree 70 are compiled into the package, so gravity, SGP4, time conversions other than UT1, Keplerian propagation and Lambert targeting work immediately, with no data directory and no network. UT1 uses Earth orientation data and falls back to UTC if the table is unavailable.
 
 Two things are fetched later, on demand, into the platform user-data directory (`satkit.utils.datadir()`, never inside `site-packages`):
 
