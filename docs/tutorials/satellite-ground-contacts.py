@@ -166,11 +166,9 @@ contacts = [item for sublist in contacts for item in sublist]
 
 import pandas as pd
 
-data = pd.DataFrame(contacts)
-data.sort_values(by="start", inplace=True)
-data.reset_index(drop=True, inplace=True)
+data = pd.DataFrame(contacts).sort_values("start", ignore_index=True)
 # Get nicer column names for display
-data.rename(
+data = data.rename(
     columns={
         "max_elevation_deg": "Max Elevation (deg)",
         "duration": "Duration (s)",
@@ -178,7 +176,6 @@ data.rename(
         "end": "End (UTC)",
         "groundstation": "Ground Station",
     },
-    inplace=True,
 )
 data.style.hide(
     subset=["timearr", "range_km", "elevation_deg", "heading_deg"], axis=1
