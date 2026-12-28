@@ -5,8 +5,7 @@ use pyo3::types::PyTuple;
 
 use satkit::kepler::{Anomaly, Kepler};
 
-use crate::pyduration::PyDuration;
-use crate::pyutils::to_vector3;
+use crate::pyutils::extract_pv;
 
 ///
 /// Representation of Keplerian orbital elements
@@ -85,26 +84,6 @@ impl PyKepler {
         // filters hide DeprecationWarning.
         crate::pyutils::warn_deprecated(py, c"kepler.w is deprecated; use kepler.argp")
     }
-}
-
-/// A time span given as a `satkit.duration`, a `datetime.timedelta` or a
-/// real number of seconds. `TypeError` for anything else; `ValueError` for
-/// a NaN or infinite number; `OverflowError` beyond the duration range.
-pub(crate) fn duration_arg(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<satkit::Duration> {
-    if let Ok(d) = obj.extract::<PyDuration>() {
-        return Ok(d.0);
-    }
-    if let Ok(td) = obj.cast::<pyo3::types::PyDelta>() {
-        return crate::pyduration::timedelta_to_duration(td);
-    }
-    let secs = obj.extract::<f64>().map_err(|_| {
-        pyo3::exceptions::PyTypeError::new_err(format!(
-            "{name} must be a satkit.duration, a datetime.timedelta or a number of seconds"
-        ))
-    })?;
-    // Duration::from_seconds maps NaN to zero and saturates infinities
-    crate::pyduration::check_duration_value(secs, 1.0e6, name)?;
-    Ok(satkit::Duration::from_seconds(secs))
 }
 
 #[pymethods]
@@ -290,8 +269,7 @@ impl PyKepler {
     #[staticmethod]
     #[pyo3(signature = (pos, vel, *, mu=None))]
     fn from_pv(pos: &Bound<PyAny>, vel: &Bound<PyAny>, mu: Option<f64>) -> PyResult<Self> {
-        let pos = to_vector3(pos, "pos")?;
-        let vel = to_vector3(vel, "vel")?;
+        let (pos, vel) = extract_pv(pos, vel)?;
         let mu = mu.unwrap_or(satkit::consts::MU_EARTH);
         if !(mu.is_finite() && mu > 0.0) {
             return Err(pyo3::exceptions::PyValueError::new_err(format!(
@@ -317,7 +295,7 @@ impl PyKepler {
     ///     ValueError: ``dt`` is a NaN or infinite number of seconds
     ///     OverflowError: ``dt`` is too large for a duration
     fn propagate(&self, dt: &Bound<'_, PyAny>) -> PyResult<Self> {
-        let dt = duration_arg(dt, "dt")?;
+        let dt = crate::pyduration::numeric_duration(dt, "dt")?;
         Ok(Self(self.0.propagate(&dt)))
     }
 

@@ -3,7 +3,7 @@ use crate::pyinstant::{PyInstant, TimeArg};
 use crate::pypropsettings::PyPropSettings;
 use crate::pyquaternion::PyQuaternion;
 use crate::pysatproperties::{satproperties_arg, SatPropsArg};
-use crate::pyutils::{slice2py1d, slice2py2d};
+use crate::pyutils::{matrix2py, slice2py1d, to_vector3};
 
 use numpy as np;
 use numpy::PyUntypedArrayMethods;
@@ -17,13 +17,6 @@ use satkit::orbitprop::{ImpulsiveManeuver, SatState, StateCov};
 use satkit::{Frame, Instant};
 
 use anyhow::Result;
-
-/// A 3-vector from any real numeric array-like (numpy array of any numeric
-/// dtype, list, tuple); `what` names it in the error message. `TypeError` if
-/// it is not numeric, `ValueError` for a wrong length.
-fn vec3(obj: &Bound<'_, PyAny>, what: &str) -> PyResult<Vector3> {
-    crate::pyutils::to_vector3(obj, what)
-}
 
 /// A 6x6 state covariance from any real numeric array-like (element by
 /// element, so non-contiguous input such as Fortran-order arrays and views
@@ -103,8 +96,11 @@ impl PySatState {
         vel: &Bound<'_, PyAny>,
         cov: Option<&Bound<'_, PyAny>>,
     ) -> Result<Self> {
-        let mut state =
-            SatState::from_pv(&time.0, &vec3(pos, "position")?, &vec3(vel, "velocity")?);
+        let mut state = SatState::from_pv(
+            &time.0,
+            &to_vector3(pos, "position")?,
+            &to_vector3(vel, "velocity")?,
+        );
 
         if let Some(cov) = cov {
             state.set_cov(StateCov::PVCov(cov6(cov)?));
@@ -190,7 +186,7 @@ impl PySatState {
     ///         not one of the supported orbital / inertial frames above.
     ///     TypeError: if sigma is not a real numeric array-like
     fn set_pos_uncertainty(&mut self, sigma: &Bound<'_, PyAny>, frame: PyFrame) -> Result<()> {
-        let sigma = vec3(sigma, "position uncertainty")?;
+        let sigma = to_vector3(sigma, "position uncertainty")?;
         let frame: Frame = frame.into();
         check_local_frame(frame, "uncertainty")?;
         self.0.set_pos_uncertainty(&sigma, frame)?;
@@ -216,7 +212,7 @@ impl PySatState {
     ///         not one of the supported orbital / inertial frames above.
     ///     TypeError: if sigma is not a real numeric array-like
     fn set_vel_uncertainty(&mut self, sigma: &Bound<'_, PyAny>, frame: PyFrame) -> Result<()> {
-        let sigma = vec3(sigma, "velocity uncertainty")?;
+        let sigma = to_vector3(sigma, "velocity uncertainty")?;
         let frame: Frame = frame.into();
         check_local_frame(frame, "uncertainty")?;
         self.0.set_vel_uncertainty(&sigma, frame)?;
@@ -286,7 +282,7 @@ impl PySatState {
             // Storage is column-major and numpy reads the slice row-major,
             // hence the transpose (without it the getter returned the
             // transpose of what was set)
-            StateCov::PVCov(cov) => slice2py2d(py, cov.transpose().as_slice(), 6, 6),
+            StateCov::PVCov(cov) => matrix2py(py, &cov),
         }
     }
 
@@ -353,7 +349,7 @@ impl PySatState {
         delta_v: &Bound<'_, PyAny>,
         frame: PyFrame,
     ) -> Result<()> {
-        let dv: Vector3 = vec3(delta_v, "delta_v")?;
+        let dv: Vector3 = to_vector3(delta_v, "delta_v")?;
         let rust_frame: Frame = frame.into();
         // Refused here rather than by a later `propagate` (which only
         // checked the maneuvers inside its span) or by `pickle.dumps`
@@ -513,7 +509,7 @@ impl PySatState {
         let time: Instant = {
             // The same durations as `propagate(duration=)`: a satkit.duration,
             // a datetime.timedelta (exact) or a float / int of seconds
-            if let Some(dur) = crate::pypropagate::duration_like(timedur, "timedur")? {
+            if let Some(dur) = crate::pyduration::duration_like(timedur, "timedur")? {
                 self.0.time + dur
             } else if let Ok(t) = timedur.extract::<TimeArg>() {
                 t.0

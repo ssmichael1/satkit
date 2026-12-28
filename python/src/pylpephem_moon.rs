@@ -76,7 +76,7 @@ impl From<moon::MoonPhase> for MoonPhase {
 ///     numpy.ndarray: 3-element numpy array or Nx3 numpy array representing moon position in GCRF frame at input time[s].  Units are meters
 #[pyfunction]
 pub fn pos_gcrf(time: &Bound<'_, PyAny>) -> anyhow::Result<Py<PyAny>> {
-    pyutils::py_vec3_of_time_result_arr(&|t| Ok(moon::pos_gcrf(t)), time)
+    pyutils::py_vec3_of_time_result_arr(|t| Ok(moon::pos_gcrf(t)), time)
 }
 
 /// Approximate Moon position in the Mean-of-Date (MOD) Frame
@@ -94,7 +94,7 @@ pub fn pos_gcrf(time: &Bound<'_, PyAny>) -> anyhow::Result<Py<PyAny>> {
 ///     numpy.ndarray: 3-element numpy array or Nx3 numpy array representing moon position in MOD frame at input time[s].  Units are meters
 #[pyfunction]
 pub fn pos_mod(time: &Bound<'_, PyAny>) -> anyhow::Result<Py<PyAny>> {
-    pyutils::py_vec3_of_time_result_arr(&|t| Ok(moon::pos_mod(t)), time)
+    pyutils::py_vec3_of_time_result_arr(|t| Ok(moon::pos_mod(t)), time)
 }
 
 /// Approximate Moon phase angle
@@ -123,7 +123,7 @@ pub fn phase(time: &Bound<'_, PyAny>) -> anyhow::Result<Py<PyAny>> {
 ///     satkit.moon.moonphase|list: the phase (e.g. ``moonphase.WaxingCrescent``), or a list of them, one per input time
 #[pyfunction]
 pub fn phase_name(time: &Bound<'_, PyAny>) -> anyhow::Result<Py<PyAny>> {
-    pyutils::py_func_of_time_arr(|t: &Instant| MoonPhase::from(moon::phase_name(t)), time)
+    pyutils::py_func_of_time_arr(|t: &Instant| Ok(MoonPhase::from(moon::phase_name(t))), time)
 }
 
 /// Fraction of moon illuminated

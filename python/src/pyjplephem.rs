@@ -104,7 +104,7 @@ pub fn geocentric_pos(
     let tm = time_or_deprecated_tm("geocentric_pos", time, tm)?;
     let rbody: SolarSystem = body.into();
     let f = |tm: &Instant| -> Result<Vector3> { Ok(jplephem::geocentric_pos(rbody, tm)?) };
-    py_vec3_of_time_result_arr(&f, tm)
+    py_vec3_of_time_result_arr(f, tm)
 }
 
 /// Return the position of the given body in the Barycentric coordinate system (origin is solarsystem barycenter)
@@ -144,7 +144,7 @@ pub fn barycentric_pos(
     let tm = time_or_deprecated_tm("barycentric_pos", time, tm)?;
     let rbody: SolarSystem = body.into();
     let f = |tm: &Instant| -> Result<Vector3> { Ok(jplephem::barycentric_pos(rbody, tm)?) };
-    py_vec3_of_time_result_arr(&f, tm)
+    py_vec3_of_time_result_arr(f, tm)
 }
 
 /// Return a named constant from the loaded JPL ephemeris file

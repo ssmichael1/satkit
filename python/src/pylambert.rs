@@ -64,7 +64,7 @@ pub fn lambert(
     // duration or timedelta is converted to seconds
     let tof = match tof.extract::<f64>() {
         Ok(secs) => secs,
-        Err(_) => crate::pykepler::duration_arg(tof, "tof")?.as_seconds(),
+        Err(_) => crate::pyduration::numeric_duration(tof, "tof")?.as_seconds(),
     };
 
     let mu_val = mu.unwrap_or(satkit::consts::MU_EARTH);

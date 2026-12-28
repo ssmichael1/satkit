@@ -1,4 +1,3 @@
-use crate::pyduration::PyDuration;
 use crate::pyinstant::TimeArg;
 use crate::pypropresult::{PyPropResult, PyPropResultType};
 use crate::pypropsettings::PyPropSettings;
@@ -22,41 +21,13 @@ crate::arg_extractor!(begin_arg: Option<TimeArg>, |e| {
 crate::arg_extractor!(end_arg: Option<TimeArg>, |e| {
     pyo3::exceptions::PyTypeError::new_err(format!("Invalid end time: {e}"))
 });
-/// A duration from a `satkit.duration`, a `datetime.timedelta` (exact: both
-/// count whole microseconds) or a real number of seconds (rounded to the
-/// microsecond; `ValueError` if NaN or infinite). `None` if `obj` is none of
-/// these; a `bool` is not taken as a number.
-pub(crate) fn duration_like(obj: &Bound<'_, PyAny>, what: &str) -> PyResult<Option<Duration>> {
-    use pyo3::types::{PyBool, PyDelta, PyFloat, PyInt};
-    if let Ok(d) = obj.cast::<PyDuration>() {
-        return Ok(Some(d.borrow().0));
-    }
-    if let Ok(td) = obj.cast::<PyDelta>() {
-        return crate::pyduration::timedelta_to_duration(td).map(Some);
-    }
-    if !obj.is_instance_of::<PyBool>()
-        && (obj.is_instance_of::<PyFloat>() || obj.is_instance_of::<PyInt>())
-    {
-        let secs: f64 = obj.extract()?;
-        crate::pyduration::check_duration_value(secs, 1.0e6, what)?;
-        return Ok(Some(Duration::from_seconds(secs)));
-    }
-    Ok(None)
-}
-
-/// `duration=`: a `satkit.duration`, a `datetime.timedelta` or seconds
 fn duration_arg(obj: &Bound<'_, PyAny>) -> PyResult<Option<Duration>> {
     if obj.is_none() {
         return Ok(None);
     }
-    duration_like(obj, "duration")?.map(Some).ok_or_else(|| {
-        pyo3::exceptions::PyTypeError::new_err(format!(
-            "duration must be a satkit.duration, a datetime.timedelta or a number of \
-             seconds, got {}",
-            obj.get_type()
-        ))
-    })
+    crate::pyduration::required_duration(obj, "duration").map(Some)
 }
+
 crate::arg_extractor!(duration_secs_arg: Option<f64>, |e| {
     pyo3::exceptions::PyTypeError::new_err(format!("duration_secs must be a number: {e}"))
 });
@@ -101,8 +72,7 @@ pub(crate) fn propagation_options(
 
 /// Combine position and velocity after validating each vector.
 fn pv_state(pos: &Bound<'_, PyAny>, vel: &Bound<'_, PyAny>) -> PyResult<Vector6> {
-    let p = to_vector3(pos, "pos")?;
-    let v = to_vector3(vel, "vel")?;
+    let (p, v) = extract_pv(pos, vel)?;
     Ok(numeris::vector![p[0], p[1], p[2], v[0], v[1], v[2]])
 }
 

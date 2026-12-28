@@ -12,7 +12,7 @@ use satkit::Instant;
 use crate::pyframes::PyFrame;
 use crate::pyinstant::{PyInstant, PyTimeScale, ToTimeVec};
 use crate::pypropresult::{PyPropResult, PyPropResultType};
-use crate::pyutils::{slice2py1d, slice2py2d};
+use crate::pyutils::{rows2py, slice2py1d, slice2py2d};
 
 /// `ValueError` for content that is not an OEM or a time that cannot be
 /// interpolated, the matching `OSError` for an I/O failure.
@@ -81,11 +81,12 @@ fn interp_py(
         let state = one(&input.times[0], method, degree).map_err(oem_err)?;
         return slice2py1d(py, &state);
     }
-    let mut flat = Vec::with_capacity(input.times.len() * 6);
-    for t in &input.times {
-        flat.extend(one(t, method, degree).map_err(oem_err)?);
-    }
-    slice2py2d(py, &flat, input.times.len(), 6)
+    let rows = input
+        .times
+        .iter()
+        .map(|t| one(t, method, degree).map_err(oem_err))
+        .collect::<PyResult<Vec<_>>>()?;
+    rows2py(py, rows)
 }
 
 fn opt_time(t: Option<Instant>) -> Option<PyInstant> {
@@ -247,13 +248,7 @@ impl PyOEM {
         object_id: &str,
         originator: &str,
     ) -> PyResult<Self> {
-        let step = crate::pypropagate::duration_like(step, "step")?.ok_or_else(|| {
-            pyo3::exceptions::PyTypeError::new_err(format!(
-                "step must be a satkit.duration, a datetime.timedelta or a number of \
-                 seconds, got {}",
-                step.get_type()
-            ))
-        })?;
+        let step = crate::pyduration::required_duration(step, "step")?;
         let result = &result.0;
         py.detach(|| match result {
             PyPropResultType::R1(r) => {
@@ -442,14 +437,14 @@ impl PyOEMSegment {
         f: impl Fn(&satkit::oem::State) -> satkit::mathtypes::Vector3,
     ) -> PyResult<Py<PyAny>> {
         let states = &self.seg().states;
-        let flat: Vec<f64> = states
+        let rows = states
             .iter()
-            .flat_map(|s| {
+            .map(|s| {
                 let v = f(s);
                 [v[0], v[1], v[2]]
             })
             .collect();
-        slice2py2d(py, &flat, states.len(), 3)
+        rows2py(py, rows)
     }
 }
 

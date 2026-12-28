@@ -205,9 +205,20 @@ def test_kepler_propagate_duration_types():
     ref = k.propagate(sk.duration.from_seconds(600))
     assert k.propagate(600) == ref
     assert k.propagate(600.0) == ref
+    assert k.propagate(np.float32(600)) == ref
     assert k.propagate(datetime.timedelta(minutes=10)) == ref
     with pytest.raises(TypeError):
         k.propagate("600")
+
+
+@pytest.mark.parametrize("step", [True, np.int64(60), np.float32(60)])
+def test_sampling_and_propagation_require_python_seconds(step):
+    # These APIs distinguish int/float from other float-convertible objects.
+    t = sk.time(2024, 1, 1)
+    with pytest.raises(TypeError, match="step"):
+        sk.time.arange(t, t + sk.duration(minutes=2), step)
+    with pytest.raises(TypeError, match="duration"):
+        sk.propagate([7e6, 0, 0, 0, 7500, 0], t, duration=step)
 
 
 # --- lambert ------------------------------------------------------------------
@@ -217,7 +228,7 @@ def test_lambert_tof_duration_types():
     r1 = [7000e3, 0, 0]
     r2 = [0, 7000e3, 0]
     ref = sk.lambert(r1, r2, 3600.0)
-    for tof in (3600, sk.duration.from_hours(1), datetime.timedelta(hours=1)):
+    for tof in (3600, np.int64(3600), sk.duration.from_hours(1), datetime.timedelta(hours=1)):
         sol = sk.lambert(r1, r2, tof)
         assert len(sol) == len(ref)
         assert np.array_equal(sol[0][0], ref[0][0])
