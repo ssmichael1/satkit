@@ -116,3 +116,104 @@ fn benchmark_avx2_propagation() {
     }
     KERNEL.set(Kernel::Current);
 }
+
+// ESA OPSFIN, 2023 days 364-365. Freeze the day-one SP3 fit across all
+// implementations. Rows: PRN, degree, GCRF state (SI), Cr*A/m, NTW (nm/s²).
+#[test]
+#[ignore = "manual GPS benchmark requires satellite data"]
+fn benchmark_gps_kernels() {
+    use crate::orbitprop::{ContinuousThrust, ThrustProfile};
+    use crate::{mathtypes::Vector3, Frame, TimeScale};
+    use std::io::Write;
+    #[cfg(target_arch = "x86_64")]
+    assert!(is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma"));
+    let start = Instant::from_datetime_with_scale(2023, 12, 30, 0, 0, 0., TimeScale::GPS).unwrap();
+    let times: Vec<_> = (0..=576)
+        .map(|i| start + Duration::from_seconds(f64::from(i) * 300.))
+        .collect();
+    let end = times[576];
+    let mut settings = PropSettings::default();
+    settings.precompute_terms(&start, &end).unwrap();
+    let mut out = std::io::BufWriter::new(std::fs::File::create("gps-results.csv").unwrap());
+    writeln!(out, "sat,degree,tol,kernel,ms,evals,index,x,y,z,vx,vy,vz").unwrap();
+    for line in include_str!("gpsfits.txt").lines() {
+        let mut fields = line.split_whitespace();
+        let sat = fields.next().unwrap();
+        let degree = fields.next().unwrap().parse().unwrap();
+        let p: Vec<f64> = fields.map(|f| f.parse().unwrap()).collect();
+        assert_eq!(p.len(), 10);
+        let state = Vector6::from_array(p[..6].try_into().unwrap());
+        let arc = ContinuousThrust::new(
+            Vector3::from_array(p[7..].try_into().unwrap()) * 1e-9,
+            Frame::NTW,
+            start,
+            times[288],
+        )
+        .unwrap();
+        let satprops =
+            SatPropertiesSimple::new(0., p[6]).with_thrust(ThrustProfile::new(vec![arc]));
+        settings.set_gravity(degree, degree).unwrap();
+        for tol in [1e-8, 1e-10, 1e-12, 1e-14] {
+            settings.rel_error = tol;
+            settings.abs_error = tol;
+            let mut samples: [Vec<f64>; 3] = Default::default();
+            let mut tracks: [Vec<Vector6>; 3] = Default::default();
+            let mut evals = [0; 3];
+            for (round, order) in [
+                [0, 1, 2],
+                [0, 1, 2],
+                [2, 1, 0],
+                [1, 2, 0],
+                [0, 2, 1],
+                [2, 0, 1],
+                [1, 0, 2],
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                for k in order {
+                    KERNEL.set([Kernel::Current, Kernel::Ordered, Kernel::Portable][k]);
+                    let timer = std::time::Instant::now();
+                    let result =
+                        propagate(&state, &start, &end, &settings, Some(&satprops)).unwrap();
+                    let ms = timer.elapsed().as_secs_f64() * 1000.;
+                    if round == 0 {
+                        tracks[k] = times.iter().map(|t| result.interp(t).unwrap()).collect();
+                        evals[k] = result.num_eval;
+                    } else {
+                        samples[k].push(ms);
+                        assert_eq!(evals[k], result.num_eval);
+                    }
+                }
+            }
+            let ms = samples.map(|mut t| {
+                t.sort_by(f64::total_cmp);
+                (t[2] + t[3]) / 2.
+            });
+            for (a, b) in tracks[1].iter().zip(&tracks[2]) {
+                assert!(a
+                    .as_slice()
+                    .iter()
+                    .zip(b.as_slice())
+                    .all(|(x, y)| x.to_bits() == y.to_bits()));
+            }
+            for (k, name) in ["unordered", "ordered", "portable"].iter().enumerate() {
+                for (i, state) in tracks[k].iter().enumerate() {
+                    write!(
+                        out,
+                        "{sat},{degree},{tol:e},{name},{},{},{i}",
+                        ms[k], evals[k]
+                    )
+                    .unwrap();
+                    for x in state.as_slice() {
+                        write!(out, ",{x}").unwrap();
+                    }
+                    writeln!(out).unwrap();
+                }
+            }
+            println!("GPS {sat} {degree} {tol:e} {ms:.3?} {evals:?}");
+        }
+    }
+    out.flush().unwrap();
+    KERNEL.set(Kernel::Current);
+}

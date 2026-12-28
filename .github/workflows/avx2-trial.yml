@@ -27,7 +27,13 @@ jobs:
           testvecs: "false"
       - name: Build then time all three implementations on one logical CPU
         run: |
-          args=(--locked --release --no-default-features --lib benchmark_avx2_propagation)
+          args=(--locked --release --no-default-features --lib benchmark_gps_kernels)
           cargo test "${args[@]}" --no-run
           cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
           taskset -c "$cpu" cargo test "${args[@]}" -- --ignored --nocapture --test-threads=1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gps-tracks
+          path: gps-results.csv
+          if-no-files-found: error
+          retention-days: 7
