@@ -271,11 +271,19 @@ jobs:
         with:
           # The extension is built against this leg's Python. Shared by
           # name so docs-check.yml can restore the Linux 3.13 cache.
-          shared-key: python-${{ matrix.python }}
+          # Keep the Windows CI profile separate from older thin-LTO builds.
+          shared-key: python-${{ matrix.python }}${{ runner.os == 'Windows' && '-cgu16' || '' }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install satkit
-        run: pip install -e ".[test]"
+        run: |
+          # Speed up Windows extension builds on both PRs and main. Keep
+          # opt-level 3 and leave the release wheel profile unchanged.
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            export CARGO_PROFILE_RELEASE_LTO=false
+            export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+          fi
+          pip install -e ".[test]"
 
       # Includes test_doc_examples.py, which executes the Python examples in
       # docs/**/*.md, README.md and the docstrings (each page in a subprocess

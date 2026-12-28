@@ -8,6 +8,7 @@ Only recent releases are listed. Older entries are in this file's git history (`
 
 - Rust tests share compiled binaries across adapter and offline checks, and documentation builds run only for changes to site inputs and tooling ([#320](https://github.com/ssmichael1/satkit/pull/320))
 - PRs run a smaller compatibility matrix. Main and manual builds retain full coverage, and weekly checks add Python 3.12 and the minimum supported Rust version ([#321](https://github.com/ssmichael1/satkit/pull/321))
+- Windows Python CI builds the extension with 16 codegen units and no cross-crate LTO. Release wheels keep their existing settings ([#322](https://github.com/ssmichael1/satkit/pull/322))
 
 ## 0.26.0 - 2026-12-27
 
