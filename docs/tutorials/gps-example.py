@@ -181,14 +181,12 @@ def linearized_least_squares_fit(state0, timearr, pgcrf, settings, sp, iters=5):
             timearr[0],
             timearr[-1],
             output_phi=True,
-            propsettings=settings,
-            satproperties=sp,
+            settings=settings,
+            properties=sp,
         )
 
         # Get state and state transition matrix at times of GPS truth data
-        statearr, phiarr = zip(*[res.interp(t, output_phi=True) for t in timearr])
-        phiarr = np.array(phiarr)
-        statearr = np.array(statearr)
+        statearr, phiarr = res.interp(timearr, output_phi=True)
 
         # Linearized least squares solve for state0 update
         H = np.sum([p[0:3, :].T @ p[0:3, :] for p in phiarr], axis=0)
@@ -202,9 +200,7 @@ def linearized_least_squares_fit(state0, timearr, pgcrf, settings, sp, iters=5):
         dstate0 = np.linalg.solve(H, b)
         state0_s = state0_s + dstate0
 
-    perr = np.zeros((len(timearr), 3))
-    for i in range(len(timearr)):
-        perr[i, :] = res.interp(timearr[i])[0:3] - pgcrf[i, :]
+    perr = statearr[:, :3] - pgcrf
 
     return state0_s, res, perr
 
@@ -322,13 +318,11 @@ res_full = sk.propagate(
     state0,
     timearr_full[0],
     timearr_full[-1],
-    propsettings=settings2,
-    satproperties=sp,
+    settings=settings2,
+    properties=sp,
 )
 
-perr_full = np.zeros((len(timearr_full), 3))
-for i, t in enumerate(timearr_full):
-    perr_full[i, :] = res_full.interp(t)[0:3] - pgcrf_full[i, :]
+perr_full = res_full.interp(timearr_full)[:, :3] - pgcrf_full
 
 perr_full_norm = np.linalg.norm(perr_full, axis=1)
 
@@ -409,16 +403,13 @@ for name, integ in integrators:
         state0,
         timearr[0],
         timearr[-1],
-        propsettings=s,
-        satproperties=sp,
+        settings=s,
+        properties=sp,
     )
     elapsed = (time.perf_counter() - t0) * 1e3
 
     # Compute max position error vs SP3 truth
-    max_err = max(
-        np.linalg.norm(result.interp(t)[0:3] - pgcrf[i, :])
-        for i, t in enumerate(timearr)
-    )
+    max_err = np.linalg.norm(result.interp(timearr)[:, :3] - pgcrf, axis=1).max()
 
     stats = result.stats
     print(

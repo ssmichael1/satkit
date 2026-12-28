@@ -14,6 +14,24 @@ how accurate you need to be:
 
 For `sk.propagate`, pass either a six-element GCRF state or a tuple of two three-element vectors `(pos, vel)` in meters and meters per second. The tuple can come directly from `state.to_pv()`, from Earth-centered GCRF elements via `elements.to_pv()`, or from `sk.sgp4(tle, epoch, frame=sk.frame.GCRF)` at one epoch.
 
+Both `sk.propagate` and `state.propagate` take `settings=` for a `sk.propsettings` object and `properties=` for a `sk.satproperties` object. Use `duration=` on `sk.propagate` for an elapsed interval in seconds, a `timedelta` or a `sk.duration`.
+
+## Sampling states and transition matrices
+
+Request the state transition matrix during integration and interpolation. Each row of `states` corresponds to the same index in `phi`.
+
+```python
+import satkit as sk
+
+start = sk.time(2024, 1, 1)
+stop = start + sk.duration(minutes=10)
+result = sk.propagate([7000e3, 0, 0, 0, 7500, 0], start, stop, output_phi=True)
+times = sk.time.linspace(start, stop, 11)
+states, phi = result.interp(times, output_phi=True)
+assert states.shape == (11, 6)
+assert phi.shape == (11, 6, 6)
+```
+
 For background on the numerical propagator, see:
 
 - [Force Model](../guide/forces.md) — modeled forces and physical motivation

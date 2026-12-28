@@ -422,9 +422,9 @@ class TestGravity:
         settings_no_sun = sk.propsettings(use_sun_gravity=False)
         settings_no_moon = sk.propsettings(use_moon_gravity=False)
 
-        res_all = sk.propagate(state0, starttime, end=stoptime, propsettings=settings_all)
-        res_no_sun = sk.propagate(state0, starttime, end=stoptime, propsettings=settings_no_sun)
-        res_no_moon = sk.propagate(state0, starttime, end=stoptime, propsettings=settings_no_moon)
+        res_all = sk.propagate(state0, starttime, end=stoptime, settings=settings_all)
+        res_no_sun = sk.propagate(state0, starttime, end=stoptime, settings=settings_no_sun)
+        res_no_moon = sk.propagate(state0, starttime, end=stoptime, settings=settings_no_moon)
 
         # Each should produce different final positions
         diff_sun = np.linalg.norm(res_all.state[0:3] - res_no_sun.state[0:3])

@@ -312,6 +312,7 @@ fn pack_sgp4_result(
                 times,
                 &mut flat.0,
                 &mut flat.1,
+                false,
             )
         })?;
     }

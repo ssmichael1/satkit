@@ -313,7 +313,7 @@ impl PyPropResult {
     /// Example:
     ///
     /// >>> t0 = satkit.time(2024, 1, 1)
-    /// >>> res = satkit.propagate([7000e3, 0, 0, 0, 7.5e3, 0], t0, duration_secs=600.0)
+    /// >>> res = satkit.propagate([7000e3, 0, 0, 0, 7.5e3, 0], t0, duration=600.0)
     /// >>> sat = res.to_satstate()
     /// >>> sat.time == res.time_end
     /// True
@@ -371,8 +371,8 @@ impl PyPropResult {
     ///     numpy.ndarray: 6-element state [x, y, z, vx, vy, vz] in meters and m/s
     ///     for a single time; for a list / tuple / array of N times, one (N, 6) array
     ///     ((0, 6) for an empty list). With output_phi=True, a (state, phi) tuple,
-    ///     where phi is the 6x6 state transition matrix, or a list of them for a
-    ///     list of times
+    ///     with shapes (6,) and (6, 6) for one epoch or (N, 6) and (N, 6, 6) for
+    ///     N epochs, including empty batches
     ///
     /// Raises:
     ///     ValueError: if the result has no dense output (``can_interp`` is
@@ -422,12 +422,24 @@ impl PyPropResult {
             });
             slice2py2d(py, &flat, n, 6)
         } else {
-            // Fallback for output_phi=true — need per-element processing
-            times
-                .iter()
-                .map(|t| self.interp_at(py, t, output_phi))
-                .collect::<PyResult<Vec<_>>>()?
-                .into_py_any(py)
+            use numpy::{PyArray1, PyArrayMethods};
+            let PyPropResultType::R7(r) = &self.0 else {
+                unreachable!("checked STM availability above")
+            };
+            let results = r
+                .interp_batch(&times)
+                .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
+            let n = results.len();
+            let mut states = Vec::with_capacity(n * 6);
+            let mut phi = Vec::with_capacity(n * 36);
+            for result in results {
+                states.extend_from_slice(&result.as_slice()[..6]);
+                // numeris stores columns contiguously. NumPy expects row-major matrices.
+                phi.extend_from_slice(result.block::<6, 6>(0, 1).transpose().as_slice());
+            }
+            let states = PyArray1::from_vec(py, states).reshape([n, 6])?;
+            let phi = PyArray1::from_vec(py, phi).reshape([n, 6, 6])?;
+            (states, phi).into_py_any(py)
         }
     }
 }

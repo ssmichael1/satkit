@@ -83,7 +83,7 @@ import satkit as sk
 # Reduced ECOM (D0, Y0, B0, Bc, Bs) in m/s^2 — e.g. from your own fit or a CODE product
 ecom = sk.ecomparams.reduced(-1.06e-7, 1.0e-9, -3.2e-9, 1.2e-9, 0.3e-9)
 props = sk.satproperties(craoverm=0.0, ecom=ecom)
-res = sk.propagate(state, t0, t1, propsettings=settings, satproperties=props)
+res = sk.propagate(state, t0, t1, settings=settings, properties=props)
 
 # ECOM2: D0, Y0, B0, B1c, B1s, D2c, D2s, D4c, D4s (argument Δu from orbit noon)
 ecom2 = sk.ecomparams.ecom2(-1.06e-7, 1e-9, -3e-9, 0, 0, -2e-9, -3.6e-9, 1.9e-9, -0.7e-9)

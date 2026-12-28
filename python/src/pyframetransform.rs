@@ -778,6 +778,7 @@ fn state_transform_batch(
 ///     from_frame (satkit.frame): Source frame
 ///     to_frame (satkit.frame): Destination frame
 ///     time (satkit.time|datetime.datetime|list): Epoch, or a list / numpy array of epochs
+///     approximate (bool): Use rotation_approx for ITRF and inertial frames. Default False.
 ///
 /// Returns:
 ///     satkit.quaternion: Rotation from ``from_frame`` to ``to_frame`` at ``time``
@@ -786,16 +787,19 @@ fn state_transform_batch(
 /// Raises:
 ///     RuntimeError: if the pair involves LVLH / RTN / NTW.
 #[pyfunction]
-#[pyo3(signature = (from_frame, to_frame, time=None, *, tm=None))]
+#[pyo3(signature = (from_frame, to_frame, time=None, *, approximate=false, tm=None))]
 pub fn rotation(
     from_frame: crate::pyframes::PyFrame,
     to_frame: crate::pyframes::PyFrame,
     time: Option<&Bound<'_, PyAny>>,
+    approximate: bool,
     tm: Option<&Bound<'_, PyAny>>,
 ) -> Result<Py<PyAny>> {
     let tm = time_or_deprecated_tm("rotation", time, tm)?;
-    satkit::frametransform::ierstable::preload()?;
-    rotation_dispatch_batch(from_frame, to_frame, tm, /* approx = */ false)
+    if !approximate {
+        satkit::frametransform::ierstable::preload()?;
+    }
+    rotation_dispatch_batch(from_frame, to_frame, tm, approximate)
 }
 
 /// Quaternion rotating a vector from ``from_frame`` to ``to_frame`` using
@@ -828,7 +832,7 @@ pub fn rotation_approx(
     tm: Option<&Bound<'_, PyAny>>,
 ) -> Result<Py<PyAny>> {
     let tm = time_or_deprecated_tm("rotation_approx", time, tm)?;
-    rotation_dispatch_batch(from_frame, to_frame, tm, /* approx = */ true)
+    rotation(from_frame, to_frame, Some(tm), true, None)
 }
 
 /// Shared scalar/batch dispatch for [`rotation`] / [`rotation_approx`]:
@@ -862,12 +866,28 @@ pub(crate) fn transform_rows(
     times: &[Instant],
     pos: &mut [f64],
     vel: &mut [f64],
+    approximate: bool,
 ) -> Result<()> {
     if from == to {
         return Ok(());
     }
     if is_orbit_frame(from) || is_orbit_frame(to) {
         bail!("transform_state does not support orbit-dependent frames {from} -> {to}");
+    }
+    let transform = if approximate {
+        ft::transform_state_approx::<Instant>
+    } else {
+        ft::transform_state::<Instant>
+    };
+    if times.is_empty() || pos.is_empty() {
+        // Validate the frame pair even when there are no states to transform.
+        if approximate
+            && (matches!(from, satkit::Frame::TIRS | satkit::Frame::CIRS)
+                || matches!(to, satkit::Frame::TIRS | satkit::Frame::CIRS))
+        {
+            bail!("approximate transforms do not support TIRS or CIRS");
+        }
+        return Ok(());
     }
     for ((p, v), t) in pos
         .as_chunks_mut::<3>()
@@ -876,7 +896,7 @@ pub(crate) fn transform_rows(
         .zip(vel.as_chunks_mut::<3>().0.iter_mut())
         .zip(times.iter().cycle())
     {
-        let (po, vo) = ft::transform_state(
+        let (po, vo) = transform(
             from,
             to,
             t,
@@ -904,6 +924,7 @@ pub(crate) fn transform_rows(
 ///     pos (array-like): Position [m], shape (3,) or (M, 3) for one epoch,
 ///         (N, 3) or (M, N, 3) for N epochs. M is the satellite count.
 ///     vel (array-like): Velocity [m/s], same shape as pos.
+///     approximate (bool): Use the approximate reduction for inertial frames and ITRF. Default False.
 ///
 /// Returns:
 ///     tuple[numpy.ndarray, numpy.ndarray]: (pos, vel) in ``to_frame``:
@@ -914,26 +935,34 @@ pub(crate) fn transform_rows(
 ///     TypeError: if time is invalid or vectors are not real numeric data.
 ///     ValueError: if shapes disagree or do not match the epochs.
 #[pyfunction]
-#[pyo3(signature = (from_frame, to_frame, time=None, pos=None, vel=None, *, tm=None))]
+#[pyo3(signature = (from_frame, to_frame, time=None, pos=None, vel=None, *, approximate=false, tm=None))]
 pub fn transform_state(
     from_frame: crate::pyframes::PyFrame,
     to_frame: crate::pyframes::PyFrame,
     time: Option<&Bound<'_, PyAny>>,
     pos: Option<&Bound<'_, PyAny>>,
     vel: Option<&Bound<'_, PyAny>>,
+    approximate: bool,
     tm: Option<&Bound<'_, PyAny>>,
 ) -> Result<(Py<PyAny>, Py<PyAny>)> {
     let tm = time_or_deprecated_tm("transform_state", time, tm)?;
     let pos = required_arg("transform_state", "pos", pos)?;
     let vel = required_arg("transform_state", "vel", vel)?;
-    satkit::frametransform::ierstable::preload()?;
+    if !approximate {
+        satkit::frametransform::ierstable::preload()?;
+    }
     let py = tm.py();
     let p = to_f64_ndarray(pos)?;
     let v = to_f64_ndarray(vel)?;
     let shape = p.shape().to_vec();
     if shape == [3] && v.shape() == [3] {
         let t = instant_from_pyany(tm)?;
-        let (po, vo) = ft::transform_state(
+        let transform = if approximate {
+            ft::transform_state_approx::<Instant>
+        } else {
+            ft::transform_state::<Instant>
+        };
+        let (po, vo) = transform(
             from_frame.into(),
             to_frame.into(),
             &t,
@@ -961,6 +990,7 @@ pub fn transform_state(
             &input.times,
             &mut pos,
             &mut vel,
+            approximate,
         )
     })?;
     Ok((
@@ -986,9 +1016,9 @@ pub fn transform_state(
 /// Args:
 ///     from_frame (satkit.frame): Source frame
 ///     to_frame (satkit.frame): Destination frame
-///     time (satkit.time|datetime.datetime|numpy.datetime64): Epoch (a single time; a list, even of one element, raises TypeError)
-///     pos (array-like): 3-element position vector, meters
-///     vel (array-like): 3-element velocity vector, m/s
+///     time (time or array-like): Single epoch or N epochs.
+///     pos (array-like): Position in meters, same shapes as transform_state.
+///     vel (array-like): Velocity in m/s, same shape as pos.
 ///
 /// Returns:
 ///     tuple[numpy.ndarray, numpy.ndarray]: (pos, vel) in ``to_frame``:
@@ -997,9 +1027,8 @@ pub fn transform_state(
 /// Raises:
 ///     RuntimeError: if either frame is TIRS / CIRS (and the two differ), or
 ///         LVLH / RTN / NTW.
-///     TypeError: if time is not a single time, or pos / vel is not a real
-///         numeric array-like.
-///     ValueError: if pos or vel is not a 3-element vector.
+///     TypeError: if time is invalid or vectors are not real numeric data.
+///     ValueError: if shapes disagree or do not match the epochs.
 #[pyfunction]
 #[pyo3(signature = (from_frame, to_frame, time=None, pos=None, vel=None, *, tm=None))]
 pub fn transform_state_approx(
@@ -1013,12 +1042,15 @@ pub fn transform_state_approx(
     let tm = time_or_deprecated_tm("transform_state_approx", time, tm)?;
     let pos = required_arg("transform_state_approx", "pos", pos)?;
     let vel = required_arg("transform_state_approx", "vel", vel)?;
-    let t = instant_from_pyany(tm)?;
-    let p = to_vector3(pos, "pos")?;
-    let v = to_vector3(vel, "vel")?;
-    let (po, vo) = ft::transform_state_approx(from_frame.into(), to_frame.into(), &t, &p, &v)?;
-    let py = tm.py();
-    Ok((vec2py(py, &po)?, vec2py(py, &vo)?))
+    transform_state(
+        from_frame,
+        to_frame,
+        Some(tm),
+        Some(pos),
+        Some(vel),
+        true,
+        None,
+    )
 }
 
 /// Quaternion rotating a vector from ``from_frame`` to ``to_frame`` — the

@@ -158,7 +158,7 @@ class TestStateTransitionMatrix:
             self.t0,
             self.t0 + sk.duration(seconds=120),
             output_phi=True,
-            propsettings=sk.propsettings(enable_interp=True),
+            settings=sk.propsettings(enable_interp=True),
         )
         _, phi = r.interp(self.t0 + self.dt, output_phi=True)
         self._check(phi)
@@ -168,7 +168,7 @@ class TestStateTransitionMatrix:
             self.state0,
             self.t0,
             self.t0 + sk.duration(seconds=600),
-            propsettings=sk.propsettings(enable_interp=True),
+            settings=sk.propsettings(enable_interp=True),
         )
         times = [self.t0 + sk.duration(seconds=s) for s in (30, 200, 450)]
         many = np.asarray(r.interp(times))

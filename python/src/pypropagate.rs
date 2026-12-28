@@ -72,6 +72,33 @@ crate::arg_extractor!(pub(crate) propsettings_arg: Option<PyPropSettings>, |e| {
     ))
 });
 
+/// Both propagation entry points accept the same legacy keywords.
+pub(crate) fn propagation_options(
+    py: Python,
+    settings: Option<PyPropSettings>,
+    properties: Option<SatPropsArg>,
+    propsettings: Option<PyPropSettings>,
+    satproperties: Option<SatPropsArg>,
+) -> PyResult<(Option<PyPropSettings>, Option<SatPropsArg>)> {
+    if settings.is_some() && propsettings.is_some() {
+        return Err(pyo3::exceptions::PyTypeError::new_err(
+            "pass only one of settings and propsettings",
+        ));
+    }
+    if properties.is_some() && satproperties.is_some() {
+        return Err(pyo3::exceptions::PyTypeError::new_err(
+            "pass only one of properties and satproperties",
+        ));
+    }
+    if propsettings.is_some() {
+        warn_deprecated(py, c"propsettings= is deprecated, use settings=")?;
+    }
+    if satproperties.is_some() {
+        warn_deprecated(py, c"satproperties= is deprecated, use properties=")?;
+    }
+    Ok((settings.or(propsettings), properties.or(satproperties)))
+}
+
 /// Combine position and velocity after validating each vector.
 fn pv_state(pos: &Bound<'_, PyAny>, vel: &Bound<'_, PyAny>) -> PyResult<Vector6> {
     let p = to_vector3(pos, "pos")?;
@@ -133,17 +160,19 @@ pub(crate) fn check_position(pos: &[f64]) -> PyResult<()> {
 ///     duration (satkit.duration | datetime.timedelta | float, optional):
 ///         duration from ``begin`` to propagate; a float is seconds. A
 ///         ``datetime.timedelta`` converts exactly (both count microseconds)
-///     duration_secs (float, optional): duration from ``begin``, seconds
-///     duration_days (float, optional): duration from ``begin``, days
+///     duration_secs (float, optional): deprecated duration from ``begin``, seconds
+///     duration_days (float, optional): deprecated duration from ``begin``, days
 ///     pos (array-like, optional): 3-element GCRF position, meters. Give it
 ///         together with ``vel``, in place of ``state`` (not with it)
 ///     vel (array-like, optional): 3-element GCRF velocity, meters/second. Give
 ///         it together with ``pos``
 ///     output_phi (bool): also compute the 6x6 state transition matrix between
 ///         ``begin`` and the end time. Default False
-///     propsettings (satkit.propsettings, optional): settings for the
+///     propsettings: Deprecated alias for settings.
+///     satproperties: Deprecated alias for properties.
+///     settings (satkit.propsettings, optional): settings for the
 ///         propagation. Default: ``propsettings()``
-///     satproperties (satkit.satproperties, optional): drag, radiation pressure
+///     properties (satkit.satproperties, optional): drag, radiation pressure
 ///         and thrust properties of the satellite. Default: none of the three
 ///
 /// Exactly one of ``end``, ``duration``, ``duration_secs`` and ``duration_days``
@@ -194,6 +223,8 @@ pub(crate) fn check_position(pos: &[f64]) -> PyResult<()> {
     duration_secs=None,
     duration_days=None,
     output_phi=false,
+    settings=None,
+    properties=None,
     propsettings=None,
     satproperties=None,
 ))]
@@ -209,9 +240,13 @@ pub fn propagate(
     #[pyo3(from_py_with = duration_secs_arg)] duration_secs: Option<f64>,
     #[pyo3(from_py_with = duration_days_arg)] duration_days: Option<f64>,
     #[pyo3(from_py_with = output_phi_arg)] output_phi: bool,
+    #[pyo3(from_py_with = propsettings_arg)] settings: Option<PyPropSettings>,
+    #[pyo3(from_py_with = satproperties_arg)] properties: Option<SatPropsArg>,
     #[pyo3(from_py_with = propsettings_arg)] propsettings: Option<PyPropSettings>,
     #[pyo3(from_py_with = satproperties_arg)] satproperties: Option<SatPropsArg>,
 ) -> Result<Py<PyAny>> {
+    let (propsettings, satproperties) =
+        propagation_options(py, settings, properties, propsettings, satproperties)?;
     let propsettings = propsettings.map_or_else(Default::default, |p| p.0);
 
     if state.is_none() && pos.is_none() && vel.is_none() {
@@ -284,10 +319,18 @@ pub fn propagate(
         endtime = begintime + d;
     }
     if let Some(d) = duration_days {
+        warn_deprecated(
+            py,
+            c"duration_days= is deprecated, use duration=satkit.duration(days=...)",
+        )?;
         crate::pyduration::check_duration_value(d, 86_400.0e6, "duration_days")?;
         endtime = begintime + Duration::from_days(d);
     }
     if let Some(d) = duration_secs {
+        warn_deprecated(
+            py,
+            c"duration_secs= is deprecated, use duration= in seconds",
+        )?;
         crate::pyduration::check_duration_value(d, 1.0e6, "duration_secs")?;
         endtime = begintime + Duration::from_seconds(d);
     }

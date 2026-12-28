@@ -2224,6 +2224,14 @@ class time:
         ...
 
     @staticmethod
+    def from_datetime64(value: np.datetime64) -> time:
+        """Read a NumPy datetime64 scalar as UTC, rounding to microseconds.
+
+        NaT raises ValueError. Like time(value), this cannot identify a leap second.
+        """
+        ...
+
+    @staticmethod
     def from_datetime(dt: datetime.datetime) -> time:
         """Convert input "datetime.datetime" object to an "satkit.time" object representing the same instant in time
 
@@ -5281,6 +5289,8 @@ class satstate:
         self,
         timedur: TimeScalar | duration | datetime.timedelta | float,
         *,
+        settings: propsettings | None = None,
+        properties: satproperties | None = None,
         propsettings: propsettings | None = None,
         satproperties: satproperties | None = None,
     ) -> satstate:
@@ -5300,8 +5310,10 @@ class satstate:
                 Target time, or duration from the current time: a ``satkit.duration``, a
                 ``datetime.timedelta`` (converted exactly) or a number of seconds (as for
                 ``satkit.propagate(duration=)``)
-            propsettings (satkit.propsettings, optional): Propagation settings. Default: ``propsettings()``
-            satproperties (satkit.satproperties, optional): Satellite properties (drag, SRP, thrust)
+            propsettings: Deprecated alias for settings.
+            satproperties: Deprecated alias for properties.
+            settings (satkit.propsettings, optional): Propagation settings. Default: ``propsettings()``
+            properties (satkit.satproperties, optional): Satellite properties (drag, SRP, thrust)
 
         Returns:
             satstate: New state at the target time
@@ -5490,7 +5502,7 @@ class propresult:
         Example:
             ```python
             t0 = satkit.time(2024, 1, 1)
-            res = satkit.propagate([7000e3, 0, 0, 0, 7.5e3, 0], t0, duration_secs=600.0)
+            res = satkit.propagate([7000e3, 0, 0, 0, 7.5e3, 0], t0, duration=600.0)
             sat = res.to_satstate()
             sat.time == res.time_end
             # True
@@ -5586,7 +5598,7 @@ class propresult:
         self,
         time: TimeArrayLike,
         output_phi: typing.Literal[True],
-    ) -> list[tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]]:
+    ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
         """Interpolate state and state transition matrix at multiple times
 
         Args:
@@ -5594,8 +5606,8 @@ class propresult:
             output_phi: Must be True
 
         Returns:
-            list[tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]]: List of (state, phi) tuples;
-                each state is a 6-element vector in meters and m/s, each phi a 6x6 state transition matrix
+            tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: (states, phi) arrays of
+                shape (N, 6) and (N, 6, 6), including for N = 0 or 1.
 
         Raises:
             ValueError: if the propagation did not compute the state transition matrix
@@ -5611,7 +5623,6 @@ class propresult:
     ) -> (
         npt.NDArray[np.float64]
         | tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]
-        | list[tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]]
     ):
         """Interpolate the GCRF state at one or more times between the begin and end times
 
@@ -5621,12 +5632,12 @@ class propresult:
             output_phi: also return the 6x6 state transition matrix. Default False
 
         Returns:
-            npt.NDArray[np.float64] | tuple | list[tuple]: 6-element state
+            npt.NDArray[np.float64] | tuple: 6-element state
                 [x, y, z, vx, vy, vz] in meters and m/s for a single time; for a
                 list or array of N times, one (N, 6) array ((0, 6) for an empty
                 list). With ``output_phi=True``, a (state, phi) tuple, where phi
-                is the 6x6 state transition matrix, or a list of them for a list
-                of times
+                is the 6x6 state transition matrix. For N times the two arrays have
+                shapes (N, 6) and (N, 6, 6).
 
         Raises:
             ValueError: if the result has no dense output (``can_interp`` is
@@ -5799,7 +5810,7 @@ class ecomparams:
 
     ecom = sk.ecomparams.reduced(d0=-1.0e-7, y0=1e-9, b0=0, bc=2e-9, bs=-1e-9)
     props = sk.satproperties(craoverm=0.0, ecom=ecom)
-    res = sk.propagate(state, t0, t1, propsettings=settings, satproperties=props)
+    res = sk.propagate(state, t0, t1, settings=settings, properties=props)
     ```
     """
 
@@ -5959,7 +5970,7 @@ class satproperties:
     r0 = sk.consts.earth_radius + 500e3
     state = np.array([r0, 0, 0, 0, np.sqrt(sk.consts.mu_earth / r0), 0])
     res = sk.propagate(
-        state, sk.time(2024, 1, 1), duration_secs=600, satproperties=Tangential(1e-4)
+        state, sk.time(2024, 1, 1), duration=600, properties=Tangential(1e-4)
     )
     ```
 
@@ -6151,7 +6162,7 @@ class satproperties:
 
         r0 = sk.consts.earth_radius + 500e3
         state = np.array([r0, 0, 0, 0, np.sqrt(sk.consts.mu_earth / r0), 0])
-        res = sk.propagate(state, sk.time(2024, 1, 1), duration_secs=600, satproperties=Radial())
+        res = sk.propagate(state, sk.time(2024, 1, 1), duration=600, properties=Radial())
         ```
         """
         ...
@@ -6712,7 +6723,7 @@ class propsettings:
                 np.array([6.781e6, 0, 0, 0, 7.5e3, 0]),
                 np.array([7.0e6, 0, 0, 0, 0, 7.5e3]),
             ):
-                result = satkit.propagate(state, t0, duration_days=1, propsettings=settings)
+                result = satkit.propagate(state, t0, duration=satkit.duration(days=1), settings=settings)
             ```
         """
         ...
@@ -6777,6 +6788,8 @@ def propagate(
     duration_secs: float | None = None,
     duration_days: float | None = None,
     output_phi: bool = False,
+    settings: propsettings | None = None,
+    properties: satproperties | None = None,
     propsettings: propsettings | None = None,
     satproperties: satproperties | None = None,
 ) -> propresult:
@@ -6797,11 +6810,13 @@ def propagate(
     Keyword Args:
         duration: Duration from ``begin`` at which new position & velocity will be computed: a
             ``satkit.duration``, a ``datetime.timedelta`` (converted exactly) or a number of seconds
-        duration_secs: Duration in seconds from ``begin`` at which new position and velocity will be computed
-        duration_days: Duration in days from ``begin`` at which new position and velocity will be computed
+        duration_secs: Deprecated. Use duration with a number of seconds.
+        duration_days: Deprecated. Use duration=satkit.duration(days=...).
         output_phi: Output 6x6 state transition matrix between begin and end times. Default is False
-        propsettings: Settings for the propagation; if omitted, defaults are used
-        satproperties: Drag, radiation pressure and thrust properties of the satellite; if omitted,
+        propsettings: Deprecated alias for settings.
+        satproperties: Deprecated alias for properties.
+        settings: Settings for the propagation; if omitted, defaults are used
+        properties: Drag, radiation pressure and thrust properties of the satellite; if omitted,
             none of the three is modeled
         pos: 3-element GCRF position in meters. Give it together with ``vel``, in place of ``state``
             (``TypeError`` if ``state`` is also given)
@@ -6862,7 +6877,7 @@ def propagate(
         t0 = satkit.time(2024, 1, 1)
 
         # Propagate forward by 1 day
-        result = satkit.propagate(state, t0, duration_days=1.0)
+        result = satkit.propagate(state, t0, duration=satkit.duration(days=1))
         print(f"End position: {result.pos} m")
         print(f"End velocity: {result.vel} m/s")
 

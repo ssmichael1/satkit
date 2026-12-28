@@ -76,7 +76,7 @@ class TestRound1PropagateTypeErrors:
 
     def test_non_numeric_state(self):
         with pytest.raises(TypeError):
-            sk.propagate(["a", "b", "c", "d", "e", "f"], T0, duration_secs=60.0)
+            sk.propagate(["a", "b", "c", "d", "e", "f"], T0, duration=60.0)
 
 
 class TestRound1SatstatePropagateTypeErrors:
@@ -89,12 +89,12 @@ class TestRound1SatstatePropagateTypeErrors:
     def test_propsettings_wrong_type(self):
         s = sk.satstate(T0, POS, VEL)
         with pytest.raises(TypeError):
-            s.propagate(T0 + secs(60), propsettings=sk.satproperties())
+            s.propagate(T0 + secs(60), settings=sk.satproperties())
 
     def test_satproperties_wrong_type(self):
         s = sk.satstate(T0, POS, VEL)
         with pytest.raises(TypeError):
-            s.propagate(T0 + secs(60), satproperties=sk.propsettings())
+            s.propagate(T0 + secs(60), properties=sk.propsettings())
 
 
 class TestRound1SatpropertiesTypeErrors:
@@ -142,7 +142,7 @@ class TestRound1ShapeErrors:
     @pytest.mark.parametrize("state", [STATE[:5], np.zeros(7), np.zeros((2, 3))])
     def test_propagate_state_shape(self, state):
         with pytest.raises(ValueError, match="6-element"):
-            sk.propagate(state, T0, duration_secs=60.0)
+            sk.propagate(state, T0, duration=60.0)
 
     @pytest.mark.parametrize("which", ["pos", "vel"])
     @pytest.mark.parametrize("bad", [np.zeros(2), np.zeros(4)])
@@ -150,7 +150,7 @@ class TestRound1ShapeErrors:
         kw = {"pos": POS, "vel": VEL}
         kw[which] = bad
         with pytest.raises(ValueError):
-            sk.propagate(begin=T0, duration_secs=60.0, **kw)
+            sk.propagate(begin=T0, duration=60.0, **kw)
 
     @pytest.mark.parametrize("which", ["pos", "vel"])
     @pytest.mark.parametrize("bad", [np.zeros(2), np.zeros(4), [1.0, 2.0]])
@@ -243,9 +243,9 @@ class TestRound1Values:
 
     def test_propagate_zero_position(self):
         with pytest.raises(ValueError, match="all zeros"):
-            sk.propagate(np.array([0.0, 0.0, 0.0, 0.0, 7.5e3, 0.0]), T0, duration_secs=60.0)
+            sk.propagate(np.array([0.0, 0.0, 0.0, 0.0, 7.5e3, 0.0]), T0, duration=60.0)
         with pytest.raises(ValueError, match="all zeros"):
-            sk.propagate(pos=np.zeros(3), vel=VEL, begin=T0, duration_secs=60.0)
+            sk.propagate(pos=np.zeros(3), vel=VEL, begin=T0, duration=60.0)
 
     def test_satstate_propagate_zero_position(self):
         s = sk.satstate(T0, np.zeros(3), VEL)
@@ -271,7 +271,7 @@ class TestDurationConvention:
         ids=["duration", "timedelta", "float", "np.float64"],
     )
     def test_propagate_duration(self, dur):
-        ref = sk.propagate(STATE, T0, duration_secs=600.5)
+        ref = sk.propagate(STATE, T0, duration=600.5)
         r = sk.propagate(STATE, T0, duration=dur)
         assert r.time_end == ref.time_end
         np.testing.assert_array_equal(r.state, ref.state)
@@ -282,7 +282,7 @@ class TestDurationConvention:
 
     def test_timedelta_is_exact(self):
         td = datetime.timedelta(days=1, seconds=7, microseconds=3)
-        r = sk.propagate(STATE, T0, duration=td, propsettings=sk.propsettings(enable_interp=False))
+        r = sk.propagate(STATE, T0, duration=td, settings=sk.propsettings(enable_interp=False))
         assert (r.time_end - T0).microseconds == 86_407_000_003
         s = sk.satstate(T0, POS, VEL).propagate(td)
         assert (s.time - T0).microseconds == 86_407_000_003
@@ -304,7 +304,8 @@ class TestDurationConvention:
             sk.propagate(STATE, T0, duration=bad)
 
     def test_duration_none_is_not_given(self):
-        r = sk.propagate(STATE, T0, duration=None, duration_secs=60.0)
+        with pytest.warns(DeprecationWarning, match="duration_secs"):
+            r = sk.propagate(STATE, T0, duration=None, duration_secs=60.0)
         assert r.time_end == T0 + secs(60)
 
     @pytest.mark.parametrize(
@@ -337,7 +338,7 @@ class TestDurationConvention:
 
 class TestToSatstate:
     def test_end_state(self):
-        r = sk.propagate(STATE, T0, duration_secs=600.0)
+        r = sk.propagate(STATE, T0, duration=600.0)
         s = r.to_satstate()
         assert isinstance(s, sk.satstate)
         assert s.time == r.time_end
@@ -347,35 +348,35 @@ class TestToSatstate:
         assert s.maneuvers == []
 
     def test_with_phi(self):
-        r = sk.propagate(STATE, T0, duration_secs=600.0, output_phi=True)
+        r = sk.propagate(STATE, T0, duration=600.0, output_phi=True)
         s = r.to_satstate()
         np.testing.assert_array_equal(s.pos, r.pos)
         assert s.cov is None
 
     def test_continue(self):
-        r = sk.propagate(STATE, T0, duration_secs=600.0)
+        r = sk.propagate(STATE, T0, duration=600.0)
         s = r.to_satstate().propagate(600.0)
         assert s.time == T0 + secs(1200)
 
     def test_backward(self):
-        r = sk.propagate(STATE, T0, duration_secs=-600.0)
+        r = sk.propagate(STATE, T0, duration=-600.0)
         assert r.to_satstate().time == T0 - secs(600)
 
     def test_is_a_method(self):
-        r = sk.propagate(STATE, T0, duration_secs=60.0)
+        r = sk.propagate(STATE, T0, duration=60.0)
         assert callable(r.to_satstate)
 
 
 class TestStateWithPosVel:
     def test_all_three_refused(self):
         with pytest.raises(TypeError, match="not both"):
-            sk.propagate(STATE, T0, pos=POS, vel=VEL, duration_secs=60.0)
+            sk.propagate(STATE, T0, pos=POS, vel=VEL, duration=60.0)
 
     def test_state_with_one_refused(self):
         with pytest.raises(TypeError):
-            sk.propagate(STATE, T0, pos=POS, duration_secs=60.0)
+            sk.propagate(STATE, T0, pos=POS, duration=60.0)
         with pytest.raises(TypeError):
-            sk.propagate(STATE, T0, vel=VEL, duration_secs=60.0)
+            sk.propagate(STATE, T0, vel=VEL, duration=60.0)
 
 
 class TestCraoverm:
@@ -414,7 +415,7 @@ class TestManeuversCopy:
 
 class TestInterpTimeTypes:
     def setup_method(self):
-        self.r = sk.propagate(STATE, T0, duration_secs=600.0)
+        self.r = sk.propagate(STATE, T0, duration=600.0)
 
     def test_tuple_is_a_list_of_times(self):
         out = self.r.interp((T0 + secs(100), T0 + secs(200)))

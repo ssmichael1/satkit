@@ -106,7 +106,7 @@ class TestStubRuntimeAgreement:
             assert isinstance(fn(sk.frame.ITRF, sk.frame.GCRF, T0), sk.quaternion)
 
     def test_interp_list_is_one_array(self):
-        r = sk.propagate(STATE, T0, duration_secs=600.0)
+        r = sk.propagate(STATE, T0, duration=600.0)
         out = r.interp([T0 + 0.001, T0 + 0.002])
         assert isinstance(out, np.ndarray) and out.shape == (2, 6)
         np.testing.assert_array_equal(out[1], r.interp(T0 + 0.002))
@@ -115,7 +115,7 @@ class TestStubRuntimeAgreement:
     def test_interp_datetime64_array_is_batched(self):
         # A datetime64 array used to be read as one time: only its first
         # element was interpolated, returning a single (6,) state
-        r = sk.propagate(STATE, T0, duration_secs=600.0)
+        r = sk.propagate(STATE, T0, duration=600.0)
         times = [sk.time(2024, 1, 1, 12, 1, 0), sk.time(2024, 1, 1, 12, 2, 0)]
         d64 = np.array(["2024-01-01T12:01:00", "2024-01-01T12:02:00"], dtype="datetime64[s]")
         out = r.interp(d64)
@@ -126,19 +126,24 @@ class TestStubRuntimeAgreement:
         np.testing.assert_array_equal(s, out[1])
 
     def test_interp_output_phi_without_stm_raises(self):
-        r = sk.propagate(STATE, T0, duration_secs=600.0)
+        r = sk.propagate(STATE, T0, duration=600.0)
         with pytest.raises(ValueError, match="state transition matrix"):
             r.interp(T0 + 0.001, output_phi=True)
         with pytest.raises(ValueError, match="state transition matrix"):
             r.interp([T0 + 0.001], output_phi=True)
 
     def test_interp_output_phi_with_stm(self):
-        r = sk.propagate(STATE, T0, duration_secs=600.0, output_phi=True)
+        r = sk.propagate(STATE, T0, duration=600.0, output_phi=True)
         s, phi = r.interp(T0 + 0.001, output_phi=True)
         assert s.shape == (6,) and phi.shape == (6, 6)
-        out = r.interp([T0 + 0.001, T0 + 0.002], output_phi=True)
-        assert isinstance(out, list) and len(out) == 2
-        assert all(isinstance(x, tuple) and len(x) == 2 for x in out)
+        for times in ([], [T0], [T0 + 0.002, T0, T0 + 0.001, T0]):
+            states, phis = r.interp(times, output_phi=True)
+            assert states.shape == (len(times), 6)
+            assert phis.shape == (len(times), 6, 6)
+            for i, time in enumerate(times):
+                state, phi = r.interp(time, output_phi=True)
+                np.testing.assert_allclose(states[i], state, atol=1e-9)
+                np.testing.assert_allclose(phis[i], phi, atol=1e-12)
 
     def test_time_minus_list_of_times(self):
         t1 = T0 + 1.5
@@ -234,7 +239,7 @@ class TestPickleNewTypes:
             )
 
     def test_propstats(self):
-        s = sk.propagate(STATE, T0, duration_secs=600.0).stats
+        s = sk.propagate(STATE, T0, duration=600.0).stats
         for s2 in (pickle.loads(pickle.dumps(s)), copy.deepcopy(s)):
             assert isinstance(s2, type(s))
             assert (s2.num_eval, s2.num_accept, s2.num_reject) == (
@@ -278,7 +283,7 @@ class TestEdgeCases:
         with pytest.raises(TypeError, match="end time"):
             sk.propagate(STATE, T0)
         with pytest.raises(ValueError, match="finite"):
-            sk.propagate(STATE, T0, duration_secs=float("nan"))
+            sk.propagate(STATE, T0, duration=float("nan"))
 
     def test_tle_epoch_rejects_list(self):
         tle = iss()

@@ -71,9 +71,9 @@ result = sk.propagate(
     initial.to_pv(),
     initial.time,
     duration=sk.duration(days=1),
-    propsettings=sk.propsettings(gravity_degree=8, gravity_order=8),
+    settings=sk.propsettings(gravity_degree=8, gravity_order=8),
     # Drag and radiation pressure are applied only when these are given (m^2/kg)
-    satproperties=sk.satproperties(cdaoverm=0.01, craoverm=0.01),
+    properties=sk.satproperties(cdaoverm=0.01, craoverm=0.01),
 )
 
 print(result.time_end)  # 2024-01-02T12:00:00.000000Z

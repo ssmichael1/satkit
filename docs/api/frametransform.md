@@ -11,7 +11,15 @@ Some notes:
 - The frame transforms are defined as arbitrary rotations in a 3-dimensional space. The rotations are a function of time, and are represented as quaternions.
 - The full ITRF↔GCRF reduction is the CIO-based procedure of the IERS Conventions (2010), Chapter 5 ([Petit & Luzum 2010](../guide/references.md#petit2010)): polar motion (Eq. 5.3), the Earth rotation angle (Eq. 5.15), the IAU 2006/2000A CIP coordinates $X$, $Y$ and CIO locator $s$ (Tables 5.2a/5.2b/5.2d), and the frame bias to EME2000 (§5.5.4, Eq. 5.36), with Earth orientation parameters from the IERS.
 
-## Dispatch API
+## Choosing a transform
+
+| What you have | Function |
+| --- | --- |
+| A direction or position in an Earth frame | `rotation(source, target, time)` returns a quaternion |
+| Position and velocity in an Earth frame | `transform_state(source, target, time, pos, vel)` returns both vectors |
+| A rotation involving an orbital frame like RTN | `rotation_with_state(source, target, time, pos, vel)` uses the GCRF state to define the axes |
+
+For the first two functions, pass `approximate=True` to use the faster approximate reduction between ITRF and the inertial frames. The full reduction remains the default. The dedicated `rotation_approx` and `transform_state_approx` functions remain available.
 
 `transform_state` accepts the position and velocity arrays returned by `sgp4` directly. A scalar epoch takes a single vector `(3,)` or M satellites `(M, 3)`. For N epochs use `(N, 3)` or `(M, N, 3)`. Both outputs retain the input shape. Use this function for velocities because a rotation alone omits the Earth rotation term when crossing between inertial and rotating frames.
 
@@ -35,7 +43,8 @@ q = sk.frametransform.rotation(
 )
 
 # Approximate reduction (~1 arcsec), inertial cluster + ITRF only
-q_approx = sk.frametransform.rotation_approx(
+q_approx = sk.frametransform.rotation(
+    approximate=True,
     from_frame=sk.frame.ITRF, to_frame=sk.frame.GCRF, time=t,
 )
 
@@ -53,9 +62,9 @@ not always pivot through GCRF). Pairs involving the orbit-dependent frames
 [`to_gcrf`](#satkit.frametransform.to_gcrf) /
 [`from_gcrf`](#satkit.frametransform.from_gcrf) instead.
 
-### Which function do I call?
+### Quaternion and matrix outputs
 
-There are three related quaternion entry points; pick by what your frames need:
+The following functions return rotations as quaternions or matrices.
 
 | Function | Frames it handles | Extra arguments | Returns |
 |---|---|---|---|

@@ -60,7 +60,7 @@ def test_itugrace16_offline_is_typed_error():
             np.array([7000.0e3, 0.0, 0.0, 0.0, 7546.0, 0.0]),
             sk.time(2024, 1, 1, 0, 0, 0),
             sk.time(2024, 1, 1, 1, 0, 0),
-            propsettings=settings,
+            settings=settings,
         )
 
 

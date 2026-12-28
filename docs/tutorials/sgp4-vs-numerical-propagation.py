@@ -88,7 +88,7 @@ result = sk.propagate(
     state0,
     epoch,
     end=epoch + sk.duration(days=n_days),
-    propsettings=settings,
+    settings=settings,
 )
 
 # Interpolate numerical solution at the same times
@@ -159,7 +159,7 @@ for deg in gravity_degrees:
     )
     res = sk.propagate(state0, epoch,
                        end=epoch + sk.duration(days=n_days),
-                       propsettings=settings)
+                       settings=settings)
     num_pos = res.interp(times)[:, :3]
     results_by_degree[deg] = np.linalg.norm(sgp4_gcrf - num_pos, axis=1)
 

@@ -129,9 +129,9 @@ t0 = sk.time(2024, 1, 1)
 
 ```python
 ps = sk.propsettings(abs_error=1e-9, rel_error=1e-9)
-res = sk.propagate(state, t0, duration_secs=3600.0, propsettings=ps)
+res = sk.propagate(state, t0, duration=3600.0, settings=ps)
 ps.initial_step_secs = res.next_step_secs          # warm start
-res = sk.propagate(res.state, res.time_end, duration_secs=3600.0, propsettings=ps)
+res = sk.propagate(res.state, res.time_end, duration=3600.0, settings=ps)
 ```
 
 Chained arcs then cost the same as one continuous propagation. The step

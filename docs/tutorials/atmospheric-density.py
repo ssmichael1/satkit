@@ -235,8 +235,8 @@ for alt, color in zip(altitudes_prop, colors):
     # Propagate with drag
     result = sk.propagate(
         state0, t0, end=t_end,
-        propsettings=settings,
-        satproperties=sp,
+        settings=settings,
+        properties=sp,
     )
 
     # Sample the trajectory at regular intervals

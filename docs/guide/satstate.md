@@ -58,7 +58,7 @@ import datetime
 
 later = new_state.propagate(datetime.timedelta(minutes=30))  # or 1800.0 seconds
 
-res = sk.propagate(np.array([r, 0, 0, 0, v, 0]), sk.time(2024, 1, 1), duration_secs=600.0)
+res = sk.propagate(np.array([r, 0, 0, 0, v, 0]), sk.time(2024, 1, 1), duration=600.0)
 sat2 = res.to_satstate()  # state at res.time_end, no covariance or maneuvers
 ```
 

@@ -193,7 +193,7 @@ DEFAULT_VARIANTS = ["cannonball", "ecom-reduced", "ecom2"]
 def propagate_states(x, build, settings, t0, t1, at_times):
     """Propagate [x,y,z (km), vx,vy,vz (m/s), coeffs...]; sample at `at_times`."""
     st = np.concatenate((x[:3] * 1e3, x[3:6]))
-    res = sk.propagate(st, t0, t1, propsettings=settings, satproperties=build(x[6:]))
+    res = sk.propagate(st, t0, t1, settings=settings, properties=build(x[6:]))
     return np.array(res.interp(at_times))
 
 

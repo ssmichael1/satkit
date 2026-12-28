@@ -174,7 +174,7 @@ VARIANTS = {
 def propagate_states(x, build, t0, t1, at_times):
     """Propagate [x,y,z (km), vx,vy,vz (m/s), coeffs...] and sample at `at_times`."""
     state = np.concatenate((x[:3] * 1e3, x[3:6]))
-    res = sk.propagate(state, t0, t1, propsettings=settings, satproperties=build(x[6:]))
+    res = sk.propagate(state, t0, t1, settings=settings, properties=build(x[6:]))
     return np.array(res.interp(at_times))
 
 
@@ -306,12 +306,12 @@ for prn in BENCH_PRNS:
         steps = np.array([1e-3] * 3 + [1e-4] * 3 + cstep)
         def resid(x, build=build):
             st = np.concatenate((x[:3] * 1e3, x[3:6]))
-            res = sk.propagate(st, bt[0], bt[nf - 1], propsettings=use, satproperties=build(x[6:]))
+            res = sk.propagate(st, bt[0], bt[nf - 1], settings=use, properties=build(x[6:]))
             return (np.array(res.interp(bt[:nf]))[:, :3] - bp[:nf]).ravel()
         sol = least_squares(resid, x0, jac=lambda x, r=resid: approx_derivative(r, x, abs_step=steps),
                             x_scale="jac", ftol=1e-12, xtol=1e-12, gtol=1e-12, max_nfev=400)
         st = np.concatenate((sol.x[:3] * 1e3, sol.x[3:6]))
-        res = sk.propagate(st, bt[0], bt[-1], propsettings=use, satproperties=build(sol.x[6:]))
+        res = sk.propagate(st, bt[0], bt[-1], settings=use, properties=build(sol.x[6:]))
         d = np.array(res.interp(bt))[:, :3] - bp
         days = np.array([(t - bt[0]).days for t in bt])
         m = (days >= BENCH_FIT_DAYS) & (days < BENCH_FIT_DAYS + 1)

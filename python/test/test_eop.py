@@ -54,13 +54,13 @@ def test_require_eop_coverage_raises_past_table_end():
     strict = sk.propsettings(require_eop_coverage=True)
     assert strict.require_eop_coverage is True
     with pytest.raises(RuntimeError, match="not inside the EOP table"):
-        sk.propagate(_leo_state(), t0, end=t1, propsettings=strict)
+        sk.propagate(_leo_state(), t0, end=t1, settings=strict)
     # Default: extrapolates and succeeds.
-    res = sk.propagate(_leo_state(), t0, end=t1, propsettings=sk.propsettings())
+    res = sk.propagate(_leo_state(), t0, end=t1, settings=sk.propsettings())
     assert np.all(np.isfinite(res.state))
     # Inside coverage the flag is inert.
     t0 = last - sk.duration.from_days(30)
-    sk.propagate(_leo_state(), t0, end=t0 + sk.duration.from_seconds(600), propsettings=strict)
+    sk.propagate(_leo_state(), t0, end=t0 + sk.duration.from_seconds(600), settings=strict)
 
 
 def test_require_eop_coverage_raises_before_table_start():
@@ -71,8 +71,8 @@ def test_require_eop_coverage_raises_before_table_start():
     assert sk.frametransform.eop_status(t0) == "before_table"
     strict = sk.propsettings(require_eop_coverage=True)
     with pytest.raises(RuntimeError, match="not inside the EOP table"):
-        sk.propagate(_leo_state(), t0, end=t1, propsettings=strict)
-    res = sk.propagate(_leo_state(), t0, end=t1, propsettings=sk.propsettings())
+        sk.propagate(_leo_state(), t0, end=t1, settings=strict)
+    res = sk.propagate(_leo_state(), t0, end=t1, settings=sk.propsettings())
     assert np.all(np.isfinite(res.state))
 
 

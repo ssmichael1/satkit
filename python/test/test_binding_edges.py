@@ -197,14 +197,15 @@ class TestExplicitNone:
 
     def test_propagate(self):
         state = np.array([7e6, 0, 0, 0, 7.5e3, 0])
-        ref = sk.propagate(state, T0, duration_secs=60)
+        ref = sk.propagate(state, T0, duration=60)
         for kw in (
             {"end": None, "duration_secs": 60},
             {"duration": None, "duration_secs": 60, "duration_days": None},
             {"propsettings": None, "satproperties": None, "duration_secs": 60},
         ):
-            np.testing.assert_array_equal(sk.propagate(state, T0, **kw).state_end, ref.state_end)
-        np.testing.assert_array_equal(sk.propagate(state, T0, None, duration_secs=60).state_end, ref.state_end)
+            with pytest.warns(DeprecationWarning, match="duration_secs"):
+                np.testing.assert_array_equal(sk.propagate(state, T0, **kw).state_end, ref.state_end)
+        np.testing.assert_array_equal(sk.propagate(state, T0, None, duration=60).state_end, ref.state_end)
 
 
 # ─────────────────────── datetime as a scalar time ───────────────────────
@@ -276,7 +277,7 @@ MISSPELT_KEYWORD_CALLS = {
     "itrfcoord": lambda: sk.itrfcoord(latitude_deg=1.0, longitude_deg=2.0, alttiude=3.0),
     "sgp4": lambda: sk.sgp4(ISS_2024, T0, gravconstt=sk.sgp4_gravconst.wgs84),
     "nrlmsise00": lambda: sk.nrlmsise00(400.0, latitude=10.0),
-    "propagate": lambda: sk.propagate(_STATE, T0, duration_secs=60.0, propsetings=None),
+    "propagate": lambda: sk.propagate(_STATE, T0, duration=60.0, propsetings=None),
     "satstate.propagate": lambda: sk.satstate(T0, _POS, _STATE[3:]).propagate(T0, propsetings=None),
 }
 

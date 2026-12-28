@@ -507,7 +507,7 @@ defaults are a quick, not a high-fidelity, configuration:
   70). For precision LEO work use tens of degrees. The default model is EGM2008 since
   0.23 (EGM96 before); `gravity_model=sk.gravmodel.egm96` reproduces older results.
 - **Drag and solar radiation pressure** are only applied when you pass
-  `satproperties=sk.satproperties(cdaoverm=..., craoverm=...)`; without it
+  `properties=sk.satproperties(cdaoverm=..., craoverm=...)`; without it
   neither force is included. Drag is skipped above ~1,000 km altitude.
 - **Space weather and EOP**: past their [coverage](datacoverage.md) the
   inputs are forecasts or held constant.

@@ -109,7 +109,7 @@ def test_gmat_case(path: Path):
     rows = []
     for sample in samples[1:]:
         t = epoch + sk.duration.from_seconds(sample[0])
-        state = sk.propagate(state, t_prev, end=t, propsettings=settings, satproperties=satprops).state
+        state = sk.propagate(state, t_prev, end=t, settings=settings, properties=satprops).state
         t_prev = t
         truth = sample[1:] * 1e3
         rows.append((sample[0], np.linalg.norm(state[:3] - truth[:3]), np.linalg.norm(state[3:] - truth[3:])))

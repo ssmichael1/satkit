@@ -18,7 +18,7 @@ DUR = 1800.0
 
 
 def prop(state, props, **kw):
-    return sk.propagate(state, T0, duration_secs=DUR, satproperties=props, **kw)
+    return sk.propagate(state, T0, duration=DUR, properties=props, **kw)
 
 
 class Calls(sk.satproperties):
@@ -156,8 +156,8 @@ class TestEquivalence:
         accel = [0.0, 1e-4, 0.0]
         arc = sk.thrust.constant(accel, T0, T0 + sk.duration(seconds=DUR), frame=sk.frame.NTW)
         sat = sk.satstate(T0, STATE[:3], STATE[3:])
-        ref = sat.propagate(DUR, satproperties=sk.satproperties(thrusts=[arc]))
-        res = sat.propagate(DUR, satproperties=ThrustNTW(accel))
+        ref = sat.propagate(DUR, properties=sk.satproperties(thrusts=[arc]))
+        res = sat.propagate(DUR, properties=ThrustNTW(accel))
         assert res.pos == pytest.approx(ref.pos, rel=1e-12, abs=1e-6)
 
     def test_with_state_transition_matrix(self):
@@ -166,7 +166,7 @@ class TestEquivalence:
 
     def test_gauss_jackson(self):
         settings = sk.propsettings(integrator=sk.integrator.gauss_jackson8, gj_step_seconds=30.0)
-        res = prop(STATE, ThrustNTW([0, 1e-4, 0]), propsettings=settings)
+        res = prop(STATE, ThrustNTW([0, 1e-4, 0]), settings=settings)
         ref = prop(STATE, ThrustNTW([0, 1e-4, 0]))
         assert res.state[:3] == pytest.approx(ref.state[:3], abs=1e-2)
 
@@ -202,7 +202,7 @@ class TestErrors:
             prop(STATE, Boom())
         sat = sk.satstate(T0, STATE[:3], STATE[3:])
         with pytest.raises(KeyError, match="no such engine"):
-            sat.propagate(DUR, satproperties=Boom())
+            sat.propagate(DUR, properties=Boom())
 
     def test_first_exception_is_kept_and_calls_stop(self):
         class Once(sk.satproperties):
