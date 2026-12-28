@@ -85,7 +85,7 @@ end_time = epoch + sk.duration(days=2)
 settings = sk.propsettings()
 settings.precompute_terms(begin_time, end_time)
 # True state over 2 days
-truth = sk.propagate(state0, begin_time, end_time, propsettings=settings)
+truth = sk.propagate(state0, begin_time, end_time, settings=settings)
 
 # %% [markdown]
 # ## Simulated Measurements
@@ -185,9 +185,9 @@ for n in range(0, 3):
         sample_times[0],
         sample_times[-1],
         output_phi=True,
-        propsettings=settings,
+        settings=settings,
     )
-    [state, phi] = zip(*[res.interp(t, output_phi=True) for t in sample_times])
+    state, phi = res.interp(sample_times, output_phi=True)
 
     residuals = []
     J_list = []

@@ -46,7 +46,7 @@ truth = sk.propagate(
     np.concatenate([pos0, vel0]),
     epoch,
     end=epoch + sk.duration(hours=3),
-    propsettings=sk.propsettings(gravity_degree=20, abs_error=1e-12, rel_error=1e-12),
+    settings=sk.propsettings(gravity_degree=20, abs_error=1e-12, rel_error=1e-12),
 )
 
 # One state every 60 seconds, as an OEM

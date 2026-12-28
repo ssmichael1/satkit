@@ -117,3 +117,61 @@ def test_state_conversions_and_tuple_propagation(tle):
         sk.propagate((pv[0][:2], pv[1]), t, duration=60)
     with pytest.raises(TypeError):
         sk.propagate(pv, t, duration=60, pos=pv[0], vel=pv[1])
+
+
+def test_propagation_keywords(tle):
+    state = sk.satstate.from_tle(tle, tle.epoch)
+    settings = sk.propsettings(gravity_degree=8)
+    properties = sk.satproperties(cdaoverm=0.02)
+    new = dict(settings=settings, properties=properties)
+    old = dict(propsettings=settings, satproperties=properties)
+    for propagate in (
+        lambda **kw: state.propagate(60, **kw),
+        lambda **kw: sk.propagate(state.to_pv(), state.time, duration=60, **kw),
+    ):
+        result = propagate(**new)
+        with pytest.warns(DeprecationWarning) as warnings:
+            previous = propagate(**old)
+        assert len(warnings) == 2
+        np.testing.assert_array_equal(result.pos, previous.pos)
+        np.testing.assert_array_equal(result.vel, previous.vel)
+        for key in old:
+            with pytest.raises(TypeError, match=key):
+                propagate(**new, **{key: old[key]})
+
+
+def test_duration_units(tle):
+    t = tle.epoch
+    pv = sk.sgp4(tle, t, frame=sk.frame.GCRF)
+    for keyword, value in (("duration_secs", 60), ("duration_days", 1 / 1440)):
+        with pytest.warns(DeprecationWarning, match=keyword):
+            r = sk.propagate(pv, t, **{keyword: value})
+        assert r.time_end == t + sk.duration(minutes=1)
+    assert t + 1 == t + sk.duration(days=1)
+    assert sk.propagate(pv, t, duration=1).time_end == t + sk.duration(seconds=1)
+
+
+def test_approximate_frames(tle):
+    ft = sk.frametransform
+    pair = (sk.frame.ITRF, sk.frame.GCRF)
+    times = sk.time.linspace(tle.epoch, tle.epoch + sk.duration(minutes=2), 3)
+    p, v = sk.sgp4(tle, times, frame=sk.frame.ITRF)
+    rotations = ft.rotation(*pair, times, approximate=True)
+    pos, vel = ft.transform_state(*pair, times, p, v, approximate=True)
+    for i, t in enumerate(times):
+        q = ft.rotation_approx(*pair, t)
+        np.testing.assert_allclose(rotations[i] * p[i], q * p[i])
+        expected = ft.itrf_to_gcrf_state_approx(p[i], v[i], t)
+        np.testing.assert_allclose((pos[i], vel[i]), expected)
+    np.testing.assert_allclose(ft.transform_state_approx(*pair, times, p, v), (pos, vel))
+    with pytest.raises(RuntimeError):
+        ft.transform_state(sk.frame.CIRS, sk.frame.GCRF, times, p, v, approximate=True)
+
+
+def test_datetime64_constructor():
+    value = np.datetime64("2024-01-01T12:30:45.123456")
+    assert sk.time.from_datetime64(value).to_datetime64() == value
+    with pytest.raises(ValueError):
+        sk.time.from_datetime64(np.datetime64("NaT", "us"))
+    with pytest.raises(TypeError):
+        sk.time.from_datetime64(value.reshape(1))

@@ -11,7 +11,7 @@ The conventions below hold across the whole Python package; the Rust crate uses 
 | Angles | radians | `kepler` takes radians. TLE fields (`tle.inclination`, `tle.raan`, …) are in **degrees**, as in the TLE format. `itrfcoord` has separate `latitude_deg=` / `latitude_rad=` keywords and properties |
 | Area-to-mass ratios | m²/kg | `satproperties(cdaoverm=..., craoverm=...)` |
 | A bare number added to a time | days | `t + 60` is sixty days later. Use `satkit.duration` for anything else |
-| A bare number given as a propagation `duration` | seconds | `propagate(duration=600.0)`; `duration_secs=` and `duration_days=` name the unit |
+| A bare number given as a propagation `duration` | seconds | `propagate(duration=600.0)`; use `duration=sk.duration(days=1)` for a day |
 
 A unit that differs from this table is named in the function's own documentation.
 

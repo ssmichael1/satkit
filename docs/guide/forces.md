@@ -174,7 +174,7 @@ class SolarSail(sk.satproperties):
 r0 = sk.consts.geo_r
 state = np.array([r0, 0, 0, 0, np.sqrt(sk.consts.mu_earth / r0), 0])
 res = sk.propagate(
-    state, sk.time(2024, 1, 1), duration_secs=3600, satproperties=SolarSail(0.1)
+    state, sk.time(2024, 1, 1), duration=3600, properties=SolarSail(0.1)
 )
 ```
 

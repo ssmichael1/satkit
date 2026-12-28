@@ -25,7 +25,7 @@ class TestCanInterp:
     or without dense output, and ``interp`` disagreed with it."""
 
     def test_true_with_dense_output(self):
-        r = sk.propagate(STATE, T0, duration_secs=600)
+        r = sk.propagate(STATE, T0, duration=600)
         assert r.can_interp
         assert "Can Interp: true" in str(r)
         assert r.interp(T0 + secs(300)).shape == (6,)
@@ -42,7 +42,7 @@ class TestCanInterp:
         ids=["no-interp", "rodas4", "rkv98_nointerp", "rkv98_nointerp-off", "gj8-off"],
     )
     def test_false_without_dense_output(self, kwargs):
-        r = sk.propagate(STATE, T0, duration_secs=600, propsettings=sk.propsettings(**kwargs))
+        r = sk.propagate(STATE, T0, duration=600, settings=sk.propsettings(**kwargs))
         assert not r.can_interp
         assert "Can Interp: false" in str(r)
         # ... and interp agrees, at every time including the begin time
@@ -52,12 +52,12 @@ class TestCanInterp:
 
     def test_gauss_jackson_dense_output(self):
         ps = sk.propsettings(integrator=sk.integrator.gauss_jackson8)
-        r = sk.propagate(STATE, T0, duration_secs=600, propsettings=ps)
+        r = sk.propagate(STATE, T0, duration=600, settings=ps)
         assert r.can_interp
         assert r.interp(T0 + secs(300)).shape == (6,)
 
     def test_zero_duration_is_consistent(self):
-        r = sk.propagate(STATE, T0, duration_secs=0)
+        r = sk.propagate(STATE, T0, duration=0)
         assert not r.can_interp
         assert "Can Interp: false" in str(r)
         with pytest.raises(ValueError, match="no dense output"):
@@ -68,9 +68,9 @@ class TestCanInterp:
 
     def test_rkv98_nointerp_same_cost_as_rkv98_without_interp(self):
         ps = sk.propsettings(enable_interp=False)
-        a = sk.propagate(STATE, T0, duration_secs=6000, propsettings=ps)
+        a = sk.propagate(STATE, T0, duration=6000, settings=ps)
         ps.integrator = sk.integrator.rkv98_nointerp
-        b = sk.propagate(STATE, T0, duration_secs=6000, propsettings=ps)
+        b = sk.propagate(STATE, T0, duration=6000, settings=ps)
         assert a.stats.num_eval == b.stats.num_eval
         np.testing.assert_array_equal(a.state, b.state)
 
@@ -112,11 +112,11 @@ class TestGravityOrderFollowsDegree:
         a = sk.propsettings()
         a.gravity_degree = 20
         b = sk.propsettings(gravity_degree=20, gravity_order=20)
-        ra = sk.propagate(STATE, T0, duration_secs=3000, propsettings=a)
-        rb = sk.propagate(STATE, T0, duration_secs=3000, propsettings=b)
+        ra = sk.propagate(STATE, T0, duration=3000, settings=a)
+        rb = sk.propagate(STATE, T0, duration=3000, settings=b)
         np.testing.assert_array_equal(ra.state, rb.state)
         c = sk.propsettings(gravity_degree=20, gravity_order=4)
-        rc = sk.propagate(STATE, T0, duration_secs=3000, propsettings=c)
+        rc = sk.propagate(STATE, T0, duration=3000, settings=c)
         assert np.linalg.norm(ra.pos - rc.pos) > 1e-3
 
     @pytest.mark.parametrize("explicit", [False, True])
@@ -182,7 +182,7 @@ class TestCovariance:
         cov = np.diag([100.0, 400.0, 900.0, 0.01, 0.04, 0.09])
         sat = sk.satstate(T0, POS, VEL, cov)
         new = sat.propagate(secs(600))
-        phi = sk.propagate(STATE, T0, duration_secs=600, output_phi=True).phi
+        phi = sk.propagate(STATE, T0, duration=600, output_phi=True).phi
         expected = phi @ cov @ phi.T
         np.testing.assert_allclose(new.cov, expected, rtol=1e-9, atol=1e-12)
         assert not np.allclose(expected[:3, 3:], expected[:3, 3:].T, rtol=1e-3)
@@ -214,15 +214,15 @@ class TestCovariance:
 class TestPropagateArguments:
     def test_pos_without_vel(self):
         with pytest.raises(TypeError, match="`pos` and `vel` together"):
-            sk.propagate(begin=T0, pos=POS, duration_secs=60)
+            sk.propagate(begin=T0, pos=POS, duration=60)
         with pytest.raises(TypeError, match="`pos` and `vel` together"):
-            sk.propagate(begin=T0, vel=VEL, duration_secs=60)
+            sk.propagate(begin=T0, vel=VEL, duration=60)
         with pytest.raises(TypeError, match="`pos` and `vel` together"):
-            sk.propagate(STATE, T0, pos=POS, duration_secs=60)
+            sk.propagate(STATE, T0, pos=POS, duration=60)
 
     def test_pos_and_vel(self):
-        a = sk.propagate(begin=T0, pos=POS, vel=VEL, duration_secs=60)
-        b = sk.propagate(STATE, T0, duration_secs=60)
+        a = sk.propagate(begin=T0, pos=POS, vel=VEL, duration=60)
+        b = sk.propagate(STATE, T0, duration=60)
         np.testing.assert_array_equal(a.state, b.state)
 
     @pytest.mark.parametrize(
@@ -244,10 +244,12 @@ class TestPropagateArguments:
         for kwargs in (
             {"end": T0 + secs(864)},
             {"duration": secs(864)},
-            {"duration_secs": 864},
-            {"duration_days": 0.01},
+            {"duration": 864},
         ):
             np.testing.assert_array_equal(sk.propagate(STATE, T0, **kwargs).state, ref)
+        for key, value in (("duration_secs", 864), ("duration_days", 0.01)):
+            with pytest.warns(DeprecationWarning, match=key):
+                np.testing.assert_array_equal(sk.propagate(STATE, T0, **{key: value}).state, ref)
 
     def test_no_end_time(self):
         with pytest.raises(TypeError, match="requires an end time"):
@@ -334,7 +336,7 @@ class TestPropResultConstruction:
 
     @pytest.mark.parametrize("output_phi", [False, True])
     def test_pickle_and_copy(self, output_phi):
-        r = sk.propagate(STATE, T0, duration_secs=600, output_phi=output_phi)
+        r = sk.propagate(STATE, T0, duration=600, output_phi=output_phi)
         for dup in (pickle.loads(pickle.dumps(r)), copy.deepcopy(r), copy.copy(r)):
             assert dup.time_begin == r.time_begin and dup.time_end == r.time_end
             np.testing.assert_array_equal(dup.state, r.state)
@@ -377,7 +379,7 @@ class TestTimeInputs:
     @pytest.mark.parametrize("t", [DT, D64], ids=["datetime", "datetime64"])
     def test_propagate_begin_end(self, t):
         ref = sk.propagate(STATE, T0, T0 + secs(600)).state
-        np.testing.assert_array_equal(sk.propagate(STATE, t, duration_secs=600).state, ref)
+        np.testing.assert_array_equal(sk.propagate(STATE, t, duration=600).state, ref)
         end = t + (datetime.timedelta(seconds=600) if t is DT else np.timedelta64(600, "s"))
         np.testing.assert_array_equal(sk.propagate(STATE, T0, end).state, ref)
         np.testing.assert_array_equal(sk.propagate(STATE, begin=t, end=end).state, ref)
@@ -395,8 +397,8 @@ class TestTimeInputs:
         assert ps.precompute_terms(t, T0 + secs(3600)) is None
         assert "No Precomputed" not in str(ps)
         ps.precompute_terms(T0 - secs(3600), t, 30.0)
-        ref = sk.propagate(STATE, T0 - secs(3600), duration_secs=1800)
-        got = sk.propagate(STATE, T0 - secs(3600), duration_secs=1800, propsettings=ps)
+        ref = sk.propagate(STATE, T0 - secs(3600), duration=1800)
+        got = sk.propagate(STATE, T0 - secs(3600), duration=1800, settings=ps)
         np.testing.assert_allclose(got.pos, ref.pos, atol=1e-3)
 
 
@@ -440,7 +442,7 @@ class TestArrayLikeInputs:
 
 class TestReprAndEq:
     def test_propstats_repr(self):
-        st = sk.propagate(STATE, T0, duration_secs=600).stats
+        st = sk.propagate(STATE, T0, duration=600).stats
         assert repr(st) == (
             f"propstats(num_eval={st.num_eval}, num_accept={st.num_accept}, "
             f"num_reject={st.num_reject})"
@@ -448,11 +450,11 @@ class TestReprAndEq:
         assert "\n" in str(st)
 
     def test_propresult_repr(self):
-        r = sk.propagate(STATE, T0, duration_secs=600)
+        r = sk.propagate(STATE, T0, duration=600)
         rep = repr(r)
         assert rep.startswith("propresult(time_begin=2024-01-01T12:00:00") and "\n" not in rep
         assert "phi=None" in rep and "can_interp=True" in rep
-        r7 = sk.propagate(STATE, T0, duration_secs=0, output_phi=True)
+        r7 = sk.propagate(STATE, T0, duration=0, output_phi=True)
         assert "phi=6x6" in repr(r7) and "can_interp=False" in repr(r7)
         assert "pos=[7000000.0, 0.0, 0.0], vel=[0.0, 7500.0, 0.0]" in repr(r7)
         assert str(r).startswith("Propagation Results")

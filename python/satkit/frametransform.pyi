@@ -1126,9 +1126,11 @@ def rotation(
     from_frame: frame,
     to_frame: frame,
     time: TimeScalar,
+    *,
+    approximate: bool = False,
 ) -> quaternion:
     """Quaternion rotating a vector from ``from_frame`` to ``to_frame`` at
-    ``time``. Full IERS 2010 reduction.
+    ``time``. Full IERS 2010 reduction by default.
 
     Uses the shortest path through the frame graph for each pair (does not
     always pivot through GCRF). Pairs involving orbit-dependent frames
@@ -1139,6 +1141,7 @@ def rotation(
         from_frame: Source frame
         to_frame: Destination frame
         time: Epoch
+        approximate: Use rotation_approx for inertial frames and ITRF. Default False.
 
     Returns:
         Rotation from ``from_frame`` to ``to_frame`` at ``time``.
@@ -1153,9 +1156,11 @@ def rotation(
     from_frame: frame,
     to_frame: frame,
     time: TimeArrayLike,
+    *,
+    approximate: bool = False,
 ) -> list[quaternion]:
     """Quaternions rotating a vector from ``from_frame`` to ``to_frame`` at
-    each of the times ``time``. Full IERS 2010 reduction; see the scalar
+    each of the times ``time``. Full IERS 2010 reduction by default; see the scalar
     overload.
 
     Returns:
@@ -1171,6 +1176,7 @@ def rotation(
     to_frame: frame,
     *,
     tm: TimeInput,
+    approximate: bool = False,
 ) -> quaternion | list[quaternion]: ...
 
 @typing.overload
@@ -1277,6 +1283,8 @@ def transform_state(
     time: TimeInput,
     pos: npt.ArrayLike,
     vel: npt.ArrayLike,
+    *,
+    approximate: bool = False,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """State (position + velocity) transform from ``from_frame`` to
     ``to_frame`` at ``time``. Properly handles the Earth-rotation sweep term
@@ -1294,6 +1302,7 @@ def transform_state(
         pos: Position [m], shape (3,) or (M, 3) for one epoch,
             (N, 3) or (M, N, 3) for N epochs. M is the satellite count.
         vel: Velocity [m/s], same shape as pos
+        approximate: Use the approximate reduction for inertial frames and ITRF. Default False.
 
     Returns:
         ``(pos, vel)`` in ``to_frame``: position in meters, velocity in m/s. Input shapes are preserved.
@@ -1313,6 +1322,7 @@ def transform_state(
     to_frame: frame,
     *,
     tm: TimeInput,
+    approximate: bool = False,
     pos: npt.ArrayLike,
     vel: npt.ArrayLike,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: ...
@@ -1321,7 +1331,7 @@ def transform_state(
 def transform_state_approx(
     from_frame: frame,
     to_frame: frame,
-    time: TimeScalar,
+    time: TimeInput,
     pos: npt.ArrayLike,
     vel: npt.ArrayLike,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
@@ -1338,9 +1348,9 @@ def transform_state_approx(
     Args:
         from_frame: Source frame
         to_frame: Destination frame
-        time: Epoch (a single time; a list, even of one element, raises ``TypeError``)
-        pos: 3-element position vector, meters
-        vel: 3-element velocity vector, m/s
+        time: Single epoch or N epochs
+        pos: Position in meters, same shapes as transform_state
+        vel: Velocity in m/s, same shape as pos
 
     Returns:
         ``(pos, vel)`` in ``to_frame``: position in meters, velocity in m/s.
@@ -1348,9 +1358,9 @@ def transform_state_approx(
     Raises:
         RuntimeError: if either frame is ``TIRS`` / ``CIRS`` (and the two
             differ), or ``LVLH`` / ``RTN`` / ``NTW``.
-        TypeError: if ``time`` is not a single time, or ``pos`` / ``vel`` is not
+        TypeError: if ``time`` is invalid, or ``pos`` / ``vel`` is not
             a real numeric array-like.
-        ValueError: if ``pos`` or ``vel`` is not a 3-element vector.
+        ValueError: if shapes disagree or do not match the epochs.
     """
     ...
 
@@ -1360,7 +1370,7 @@ def transform_state_approx(
     from_frame: frame,
     to_frame: frame,
     *,
-    tm: TimeScalar,
+    tm: TimeInput,
     pos: npt.ArrayLike,
     vel: npt.ArrayLike,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: ...

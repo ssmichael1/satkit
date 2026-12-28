@@ -222,7 +222,7 @@ result = sk.propagate(
     state0,
     epoch,
     epoch + prop_duration,
-    propsettings=settings,
+    settings=settings,
 )
 
 # Sample at 1-minute intervals

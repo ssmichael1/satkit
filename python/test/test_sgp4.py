@@ -85,7 +85,7 @@ class TestTLEFitting:
         sp = sk.satproperties(cdaoverm=2.0 * 10 / 3500)
         tm = sk.time(2016, 5, 16, 12, 0, 0)
         res = sk.propagate(
-            state0, tm, end=tm + sk.duration.from_days(1), satproperties=sp
+            state0, tm, end=tm + sk.duration.from_days(1), properties=sp
         )
         time_arr = [tm + sk.duration(seconds=x * 10) for x in range(8640)]
         state_arr = [res.interp(t) for t in time_arr]

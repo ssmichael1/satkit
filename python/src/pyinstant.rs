@@ -556,6 +556,18 @@ impl PyInstant {
         time_grid(py, start.0, n, |i| i * stride)
     }
 
+    /// Read a NumPy datetime64 scalar as UTC, rounding to microseconds.
+    /// NaT raises ValueError. Like time(value), this cannot identify a leap second.
+    #[staticmethod]
+    fn from_datetime64(value: &Bound<'_, PyAny>) -> PyResult<Self> {
+        if !value.is_instance(datetime64_type(value.py())?)? {
+            return Err(pyo3::exceptions::PyTypeError::new_err(
+                "expected a numpy.datetime64 scalar",
+            ));
+        }
+        Ok(Self(value.extract::<TimeArg>()?.0))
+    }
+
     /// Return current time
     ///
     /// Returns:

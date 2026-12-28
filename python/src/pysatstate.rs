@@ -477,8 +477,10 @@ impl PySatState {
     ///         propagate from the current time: a ``satkit.duration``, a
     ///         ``datetime.timedelta`` (converted exactly) or a number of
     ///         seconds (as for ``satkit.propagate(duration=)``)
-    ///     propsettings (satkit.propsettings, optional): Propagation settings. Default: ``propsettings()``
-    ///     satproperties (satkit.satproperties, optional): Satellite properties (drag, SRP, thrust)
+    ///     propsettings: Deprecated alias for settings.
+    ///     satproperties: Deprecated alias for properties.
+    ///     settings (satkit.propsettings, optional): Propagation settings. Default: ``propsettings()``
+    ///     properties (satkit.satproperties, optional): Satellite properties (drag, SRP, thrust)
     ///
     /// Returns:
     ///     satkit.satstate: New state at input time
@@ -492,13 +494,22 @@ impl PySatState {
     ///         A covariance needs the state transition matrix, which
     ///         ``integrator.rodas4`` and ``integrator.gauss_jackson8`` cannot
     ///         propagate
-    #[pyo3(signature=(timedur, *, propsettings=None, satproperties=None))]
+    #[pyo3(signature=(timedur, *, settings=None, properties=None, propsettings=None, satproperties=None))]
     fn propagate(
         &self,
         timedur: &Bound<'_, PyAny>,
+        #[pyo3(from_py_with = propsettings_arg)] settings: Option<PyPropSettings>,
+        #[pyo3(from_py_with = satproperties_arg)] properties: Option<SatPropsArg>,
         #[pyo3(from_py_with = propsettings_arg)] propsettings: Option<PyPropSettings>,
         #[pyo3(from_py_with = satproperties_arg)] satproperties: Option<SatPropsArg>,
     ) -> Result<Self> {
+        let (propsettings, satproperties) = crate::pypropagate::propagation_options(
+            timedur.py(),
+            settings,
+            properties,
+            propsettings,
+            satproperties,
+        )?;
         let time: Instant = {
             // The same durations as `propagate(duration=)`: a satkit.duration,
             // a datetime.timedelta (exact) or a float / int of seconds

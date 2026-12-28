@@ -623,7 +623,7 @@ class TestPickle:
             tide_model=sk.tidemodel.none,
             use_relativistic_correction=False,
         )
-        r = sk.propagate(np.array([7e6, 0, 0, 0, 7.5e3, 1e3]), t0, duration_secs=dur, propsettings=ps)
+        r = sk.propagate(np.array([7e6, 0, 0, 0, 7.5e3, 1e3]), t0, duration=dur, settings=ps)
         r2 = roundtrip(r)
         assert r2.time_begin == r.time_begin and r2.time_end == r.time_end
         np.testing.assert_array_equal(r2.state_end, r.state_end)

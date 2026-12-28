@@ -66,7 +66,7 @@ use anyhow::{bail, Result};
 ///
 /// ecom = sk.ecomparams.reduced(d0=-1.0e-7, y0=1e-9, b0=0, bc=2e-9, bs=-1e-9)
 /// props = sk.satproperties(craoverm=0.0, ecom=ecom)
-/// res = sk.propagate(state, t0, t1, propsettings=settings, satproperties=props)
+/// res = sk.propagate(state, t0, t1, settings=settings, properties=props)
 /// ```
 #[pyclass(name = "ecomparams", module = "satkit", from_py_object)]
 #[derive(Clone, Debug, PartialEq)]

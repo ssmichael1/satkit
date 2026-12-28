@@ -76,7 +76,7 @@ class ElectricThruster(sk.satproperties):
 # %% [markdown]
 # ## Propagating the spiral
 #
-# A 200 kg spacecraft starts in a 400 km circular orbit and runs a 0.5 N, 1500 s thruster for ten days. An instance of the class goes to `propagate` as `satproperties=`, the same as a plain `satproperties` would.
+# A 200 kg spacecraft starts in a 400 km circular orbit and runs a 0.5 N, 1500 s thruster for ten days. An instance of the class goes to `propagate` as `properties=`, the same as a plain `satproperties` would.
 #
 # Gravity is reduced to a point mass with no Sun or Moon, so that the result can be compared with an analytic solution below. Nothing about the subclass depends on that: it works with the full force model.
 
@@ -92,7 +92,7 @@ state0 = np.array([r0, 0, 0, 0, v0, 0])
 thruster = ElectricThruster(thrust=0.5, isp=1500.0, mass0=200.0, start=t0)
 
 settings = sk.propsettings(gravity_degree=1, use_sun_gravity=False, use_moon_gravity=False)
-result = sk.propagate(state0, t0, end=t1, propsettings=settings, satproperties=thruster)
+result = sk.propagate(state0, t0, end=t1, settings=settings, properties=thruster)
 
 print(f"Propellant rate:  {thruster.mdot * 86400:.2f} kg/day")
 print(f"Final mass:       {thruster.mass(t1):.1f} kg of {thruster.mass0:.0f} kg")
@@ -127,7 +127,7 @@ arc = sk.thrust.constant(
     [0, thruster.thrust / thruster.mass0, 0], t0, t1, frame=sk.frame.NTW
 )
 result_const = sk.propagate(
-    state0, t0, end=t1, propsettings=settings, satproperties=sk.satproperties(thrusts=[arc])
+    state0, t0, end=t1, settings=settings, properties=sk.satproperties(thrusts=[arc])
 )
 
 secs = np.linspace(0, days * 86400, 500)

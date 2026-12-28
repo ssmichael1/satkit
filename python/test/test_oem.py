@@ -326,7 +326,7 @@ def test_to_file(tmp_path):
 def _propagated(hours: float = 0.5, **settings):
     state = circular(0.0)
     return sk.propagate(
-        state, T0, T0 + sk.duration(hours=hours), propsettings=sk.propsettings(gravity_degree=4, **settings)
+        state, T0, T0 + sk.duration(hours=hours), settings=sk.propsettings(gravity_degree=4, **settings)
     )
 
 
@@ -389,7 +389,7 @@ def test_from_propagation_needs_dense_output():
 def test_from_propagation_with_stm():
     res = sk.propagate(
         circular(0.0), T0, T0 + sk.duration(minutes=30), output_phi=True,
-        propsettings=sk.propsettings(gravity_degree=4),
+        settings=sk.propsettings(gravity_degree=4),
     )
     seg = sk.OEM.from_propagation(res, 600, object_name="S", object_id="I").segments[0]
     assert len(seg) == 4

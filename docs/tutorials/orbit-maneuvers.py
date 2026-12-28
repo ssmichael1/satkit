@@ -131,7 +131,7 @@ positions = np.zeros((npts, 3))
 altitudes = np.zeros(npts)
 
 for i, t in enumerate(times):
-    state = sat.propagate(t, propsettings=settings)
+    state = sat.propagate(t, settings=settings)
     positions[i] = state.pos / 1e3  # km
     altitudes[i] = np.linalg.norm(state.pos) - Re
 
@@ -139,11 +139,11 @@ for i, t in enumerate(times):
 sat_ref = sk.satstate(time=t0, pos=pos0, vel=vel0)
 pos_ref = np.zeros((npts, 3))
 for i, t in enumerate(times):
-    state = sat_ref.propagate(t, propsettings=settings)
+    state = sat_ref.propagate(t, settings=settings)
     pos_ref[i] = state.pos / 1e3
 
 # Final state check
-final = sat.propagate(t_end, propsettings=settings)
+final = sat.propagate(t_end, settings=settings)
 r_final = np.linalg.norm(final.pos)
 v_final = np.linalg.norm(final.vel)
 print(f"Final altitude: {(r_final - Re)/1e3:.1f} km (target: {alt_final/1e3:.0f} km)")
@@ -161,8 +161,8 @@ ax.plot(pos_ref[:, 0], pos_ref[:, 1], '--', alpha=0.4, label=f'Initial orbit ({a
 ax.plot(positions[:, 0], positions[:, 1], '-', linewidth=1.5, label='Hohmann transfer')
 
 # Mark burn locations with arrows showing dv direction
-burn1_state = sat.propagate(t_burn1 + sk.duration(seconds=1), propsettings=settings)
-burn2_state = sat.propagate(t_burn2 + sk.duration(seconds=1), propsettings=settings)
+burn1_state = sat.propagate(t_burn1 + sk.duration(seconds=1), settings=settings)
+burn2_state = sat.propagate(t_burn2 + sk.duration(seconds=1), settings=settings)
 
 # Burn 1: prograde at perigee
 b1p = burn1_state.pos / 1e3
@@ -288,16 +288,16 @@ pos_lambert = np.zeros((npts, 3))
 
 for i, dt in enumerate(dt_arr):
     t = t0 + sk.duration(seconds=float(dt))
-    state = sat_lambert.propagate(t, propsettings=settings)
+    state = sat_lambert.propagate(t, settings=settings)
     pos_lambert[i] = state.pos / 1e3
 
 # Verify arrival accuracy
 state_transfer = np.array([*r_depart, *v1_transfer])
-result_check = sk.propagate(state_transfer, t0, end=t_arrive, propsettings=settings)
+result_check = sk.propagate(state_transfer, t0, end=t_arrive, settings=settings)
 pos_err = np.linalg.norm(result_check.pos - r_arrive)
 print(f"Lambert arrival position error: {pos_err:.0f} m")
 
-final = sat_lambert.propagate(t_end, propsettings=settings)
+final = sat_lambert.propagate(t_end, settings=settings)
 r_final = np.linalg.norm(final.pos)
 print(f"Final orbit radius: {r_final/1e3:.0f} km (GEO = {r_geo/1e3:.0f} km)")
 
@@ -415,8 +415,8 @@ settings = sk.propsettings(
 result = sk.propagate(
     state0, t0,
     end=t_coast_end,
-    propsettings=settings,
-    satproperties=props,
+    settings=settings,
+    properties=props,
 )
 
 # Sample the trajectory

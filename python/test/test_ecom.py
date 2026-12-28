@@ -105,10 +105,10 @@ class TestEcomPropagation:
         prescaled = sk.satproperties(
             craoverm=0.0, ecom=sk.ecomparams(d0=-sk.consts.solar_pressure_1au * scale * cr_a_over_m)
         )
-        a = sk.propagate(state, t0, t1, propsettings=settings, satproperties=cannon).state
-        b = sk.propagate(state, t0, t1, propsettings=settings, satproperties=ecom).state
-        u = sk.propagate(state, t0, t1, propsettings=settings, satproperties=prescaled).state
-        c = sk.propagate(state, t0, t1, propsettings=settings).state
+        a = sk.propagate(state, t0, t1, settings=settings, properties=cannon).state
+        b = sk.propagate(state, t0, t1, settings=settings, properties=ecom).state
+        u = sk.propagate(state, t0, t1, settings=settings, properties=prescaled).state
+        c = sk.propagate(state, t0, t1, settings=settings).state
         assert np.linalg.norm(a[:3] - b[:3]) < 1e-6
         assert np.linalg.norm(a[:3] - u[:3]) > 1.0
         assert np.linalg.norm(a[:3] - c[:3]) > 10.0
@@ -120,10 +120,10 @@ class TestEcomPropagation:
         settings = sk.propsettings()
         settings.use_spaceweather = False
         state = np.array([2.66e7, 0.0, 0.0, 0.0, 2.7e3, 2.7e3])
-        base = sk.propagate(state, t0, t1, propsettings=settings).state
+        base = sk.propagate(state, t0, t1, settings=settings).state
         ybias = sk.propagate(
-            state, t0, t1, propsettings=settings,
-            satproperties=sk.satproperties(ecom=sk.ecomparams(y0=5e-8)),
+            state, t0, t1, settings=settings,
+            properties=sk.satproperties(ecom=sk.ecomparams(y0=5e-8)),
         ).state
         d = ybias[:3] - base[:3]
         assert np.linalg.norm(d) > 1.0
@@ -157,7 +157,7 @@ def test_reduced_ecom_fits_gps_better_than_cannonball(testvec_dir):
 
     def run(state_km_ms, props):
         st = np.concatenate((state_km_ms[:3] * 1e3, state_km_ms[3:]))
-        res = sk.propagate(st, t0, t1, propsettings=settings, satproperties=props)
+        res = sk.propagate(st, t0, t1, settings=settings, properties=props)
         return np.array(res.interp(times))[:, :3]
 
     def resid_cannon(x):

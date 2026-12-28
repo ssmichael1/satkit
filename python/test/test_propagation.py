@@ -22,10 +22,10 @@ class TestHighPrecisionPropagation:
 
         # Propagate forward
         res1 = sk.propagate(
-            np.concatenate((pos, vel)), starttime, end=stoptime, propsettings=settings
+            np.concatenate((pos, vel)), starttime, end=stoptime, settings=settings
         )
         # Propagate backward and see if we recover original result
-        res2 = sk.propagate(res1.state, stoptime, end=starttime, propsettings=settings)
+        res2 = sk.propagate(res1.state, stoptime, end=starttime, settings=settings)
 
         assert res2.state[0:3] == pytest.approx(pos, abs=0.5)
         assert res2.state[3:6] == pytest.approx(vel, abs=1e-5)
@@ -57,8 +57,8 @@ class TestHighPrecisionPropagation:
         # Default RKV98 reference
         settings_rk = sk.propsettings()
 
-        res_gj = sk.propagate(state0, starttime, end=stoptime, propsettings=settings_gj)
-        res_rk = sk.propagate(state0, starttime, end=stoptime, propsettings=settings_rk)
+        res_gj = sk.propagate(state0, starttime, end=stoptime, settings=settings_gj)
+        res_rk = sk.propagate(state0, starttime, end=stoptime, settings=settings_rk)
 
         # Endpoint agreement: sub-meter on a smooth 6-hour GEO arc
         assert res_gj.state[0:3] == pytest.approx(res_rk.state[0:3], abs=1.0)
@@ -202,7 +202,7 @@ class TestHighPrecisionPropagation:
         with pytest.raises(Exception):
             sk.propagate(
                 state0, starttime, end=stoptime,
-                output_phi=True, propsettings=settings,
+                output_phi=True, settings=settings,
             )
 
 
@@ -224,8 +224,8 @@ class TestHighPrecisionPropagation:
         # a small perturbation in the initial state, used to test state transition matrix
         dstate0 = [30.3, -5.2, 8.4, 0.01, -0.02, 0.05]
 
-        res0 = sk.propagate(state0, epoch, epoch+duration, output_phi=True, propsettings=settings)
-        resd = sk.propagate(state0 + dstate0, epoch, epoch+duration, output_phi=True, propsettings=settings)
+        res0 = sk.propagate(state0, epoch, epoch+duration, output_phi=True, settings=settings)
+        resd = sk.propagate(state0 + dstate0, epoch, epoch+duration, output_phi=True, settings=settings)
 
         # Check that the state transition matrix correctly maps the initial
         # state perturbation to propagated state perturbation
@@ -282,8 +282,8 @@ class TestHighPrecisionPropagation:
             np.concatenate((pgcrf[0, :], fitparam[0:3])),
             timearr[0],
             end=timearr[-1],
-            propsettings=settings,
-            satproperties=satprops,
+            settings=settings,
+            properties=satprops,
         )
 
         # Per-axis position residual after 1 day. Threshold tightened
@@ -324,8 +324,8 @@ class TestRelativisticCorrection:
         s_off = sk.propsettings(use_relativistic_correction=False,
                                 gravity_degree=8,
                                 abs_error=1e-10, rel_error=1e-13)
-        r_on = sk.propagate(state0, starttime, end=stoptime, propsettings=s_on)
-        r_off = sk.propagate(state0, starttime, end=stoptime, propsettings=s_off)
+        r_on = sk.propagate(state0, starttime, end=stoptime, settings=s_on)
+        r_off = sk.propagate(state0, starttime, end=stoptime, settings=s_off)
         diff = np.linalg.norm(r_on.state[0:3] - r_off.state[0:3])
         assert 0.05 < diff < 50.0, f"GR-induced GPS diff over 0.5d = {diff} m"
 
@@ -369,8 +369,8 @@ class TestSolidTides:
             abs_error=1e-10,
             rel_error=1e-13,
         )
-        res_on = sk.propagate(state0, starttime, end=stoptime, propsettings=settings_on)
-        res_off = sk.propagate(state0, starttime, end=stoptime, propsettings=settings_off)
+        res_on = sk.propagate(state0, starttime, end=stoptime, settings=settings_on)
+        res_off = sk.propagate(state0, starttime, end=stoptime, settings=settings_off)
         diff = np.linalg.norm(res_on.state[0:3] - res_off.state[0:3])
         assert 0.05 < diff < 50.0, f"tide-induced GEO diff over 0.5d = {diff} m"
 
@@ -566,7 +566,7 @@ class TestThrust:
         # In-track thrust in RIC: [radial, in-track, cross-track]
         thrust = sk.thrust.constant([0, 1e-4, 0], t0, t1, frame=sk.frame.RTN)
         props = sk.satproperties(thrusts=[thrust])
-        res_th = sk.propagate(state, t0, end=t1, satproperties=props)
+        res_th = sk.propagate(state, t0, end=t1, properties=props)
 
         r_no = np.linalg.norm(res_no.pos)
         r_th = np.linalg.norm(res_th.pos)
@@ -584,7 +584,7 @@ class TestThrust:
         res_no = sk.propagate(state, t0, end=t1)
         thrust = sk.thrust.constant([0, 0, 1e-3], t0, t1, frame=sk.frame.GCRF)
         props = sk.satproperties(thrusts=[thrust])
-        res_th = sk.propagate(state, t0, end=t1, satproperties=props)
+        res_th = sk.propagate(state, t0, end=t1, properties=props)
 
         assert res_th.state[2] > res_no.state[2], "+Z thrust should increase Z position"
 
@@ -611,7 +611,7 @@ class TestThrust:
         props = sk.satproperties(thrusts=[thrust1, thrust2])
         assert len(props.thrusts) == 2
 
-        res = sk.propagate(state, t0, end=t2, satproperties=props)
+        res = sk.propagate(state, t0, end=t2, properties=props)
         res_no = sk.propagate(state, t0, end=t2)
 
         # Two hours of thrust should have a bigger effect than no thrust
@@ -1049,16 +1049,16 @@ class TestInitialStep:
     def test_next_step_is_working_stride(self):
         state, t0 = self._leo()
         ps = sk.propsettings(abs_error=1e-9, rel_error=1e-9)
-        res = sk.propagate(state, t0, duration_secs=3600.0, propsettings=ps)
+        res = sk.propagate(state, t0, duration=3600.0, settings=ps)
         # RKV98 at 1e-9 on a 550 km orbit steps a few hundred seconds.
         assert 50.0 < res.next_step_secs < 1000.0
-        back = sk.propagate(res.state, res.time_end, duration_secs=-3600.0, propsettings=ps)
+        back = sk.propagate(res.state, res.time_end, duration=-3600.0, settings=ps)
         assert back.next_step_secs < 0.0
 
     def test_warm_start_saves_evals_and_matches(self):
         state, t0 = self._leo()
         ps = sk.propsettings(abs_error=1e-9, rel_error=1e-9)
-        seg1 = sk.propagate(state, t0, duration_secs=3600.0, propsettings=ps)
+        seg1 = sk.propagate(state, t0, duration=3600.0, settings=ps)
         t1 = seg1.time_end
         # A deliberately tiny hint reproduces a cold start; the default
         # state-derived hint and the warm start must both beat it.
@@ -1066,9 +1066,9 @@ class TestInitialStep:
         warm_ps = sk.propsettings(
             abs_error=1e-9, rel_error=1e-9, initial_step_secs=seg1.next_step_secs
         )
-        cold = sk.propagate(seg1.state, t1, duration_secs=3600.0, propsettings=cold_ps)
-        default = sk.propagate(seg1.state, t1, duration_secs=3600.0, propsettings=ps)
-        warm = sk.propagate(seg1.state, t1, duration_secs=3600.0, propsettings=warm_ps)
+        cold = sk.propagate(seg1.state, t1, duration=3600.0, settings=cold_ps)
+        default = sk.propagate(seg1.state, t1, duration=3600.0, settings=ps)
+        warm = sk.propagate(seg1.state, t1, duration=3600.0, settings=warm_ps)
         # A good default can tie the warm start to within one rkv98 step.
         assert warm.stats.num_eval <= default.stats.num_eval + 21
         assert default.stats.num_eval < cold.stats.num_eval
@@ -1083,8 +1083,8 @@ class TestInitialStep:
         without = sk.propsettings(
             abs_error=1e-9, rel_error=1e-9, initial_step_secs=100.0, enable_interp=False
         )
-        a = sk.propagate(state, t0, duration_secs=3600.0, propsettings=with_interp)
-        b = sk.propagate(state, t0, duration_secs=3600.0, propsettings=without)
+        a = sk.propagate(state, t0, duration=3600.0, settings=with_interp)
+        b = sk.propagate(state, t0, duration=3600.0, settings=without)
         assert a.stats.num_eval == 21 * (a.stats.num_accept + a.stats.num_reject)
         assert b.stats.num_eval == 16 * (b.stats.num_accept + b.stats.num_reject)
         assert b.stats.num_eval < a.stats.num_eval
@@ -1095,5 +1095,5 @@ class TestInitialStep:
         for bad in (0.0, float("nan"), float("inf")):
             ps = sk.propsettings(initial_step_secs=bad)
             with pytest.raises(RuntimeError):
-                sk.propagate(state, t0, duration_secs=600.0, propsettings=ps)
+                sk.propagate(state, t0, duration=600.0, settings=ps)
 

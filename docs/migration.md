@@ -9,6 +9,27 @@ changes to Rust math types, gravity calculations and time handling. The
 [CHANGELOG](https://github.com/ssmichael1/satkit/blob/main/CHANGELOG.md) links
 each change to its pull request, where the details are.
 
+## Unreleased Python changes
+
+### Batch interpolation with state transition matrices
+
+`result.interp(times, output_phi=True)` now returns **two arrays** with shapes `(N, 6)` and `(N, 6, 6)`. Previously it returned a list of pairs. Unpack the arrays directly with `states, phi = result.interp(times, output_phi=True)`. To iterate over pairs, use `zip(states, phi)`. To get the previous list format, use `list(zip(states, phi))`.
+
+A scalar time still returns a state vector and one matrix. An empty sequence returns two arrays with zero rows. A one-element sequence keeps the leading dimension. Calls without `output_phi=True` are unchanged.
+
+### Propagation keywords
+
+The following old keywords still work and emit `DeprecationWarning`. On either propagation entry point, passing both names for the same option raises `TypeError` when both have values.
+
+| Previous keyword | Replacement | Applies to |
+| --- | --- | --- |
+| `propsettings=ps` | `settings=ps` | Both propagation entry points |
+| `satproperties=sp` | `properties=sp` | Both propagation entry points |
+| `duration_secs=x` | `duration=x` | `sk.propagate` |
+| `duration_days=x` | `duration=sk.duration(days=x)` | `sk.propagate` |
+
+Use an explicit duration when sharing an interval between arithmetic and propagation. Numeric time arithmetic still counts days and numeric propagation intervals still count seconds.
+
 ## Check old results first
 
 These changes move numbers; re-check results that depend on them. They affect

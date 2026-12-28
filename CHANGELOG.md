@@ -4,6 +4,10 @@ Only recent releases are listed. Older entries are in this file's git history (`
 
 ## Unreleased
 
+### Changed
+
+- **Breaking (Python)** `propresult.interp(times, output_phi=True)` returns two arrays of shapes `(N, 6)` and `(N, 6, 6)` in place of a list of pairs. Propagation accepts `settings=` and `properties=`. The old keyword names and `duration_secs=` / `duration_days=` are deprecated. Frame rotations and state transforms accept `approximate=True`, and `time.from_datetime64` reads a NumPy UTC scalar. See [migration](docs/migration.md#unreleased-python-changes) ([#326](https://github.com/ssmichael1/satkit/pull/326))
+
 ### Added
 
 - Python: build elapsed-time grids with `time.arange` and `time.linspace`, transform batches with `frametransform.transform_state`, request an output `frame` from `sgp4`, create a `satstate` from a TLE and convert it to and from Cartesian vectors or Keplerian elements, and pass a `(pos, vel)` tuple to `propagate` ([#325](https://github.com/ssmichael1/satkit/pull/325))
