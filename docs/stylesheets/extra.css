@@ -242,3 +242,22 @@
     font-weight: 600;
     font-size: 0.9rem;
 }
+
+/* Keep desktop section labels distinct from the links beneath them. */
+@media screen and (min-width: 76.25em) {
+    .md-sidebar--primary .md-nav__link {
+        margin-top: 0.65rem;
+        line-height: 1.45;
+    }
+    .md-sidebar--primary .md-nav__item--nested > label.md-nav__link {
+        font-weight: 600;
+    }
+    .md-sidebar--primary .md-nav__link--active {
+        font-weight: 600;
+    }
+}
+@media screen and (min-width: 90em) {
+    .md-sidebar--primary {
+        width: 13.5rem;
+    }
+}
