@@ -8,19 +8,27 @@ hide:
 
 **Satellite astrodynamics for Rust and Python** · [Version @SATKIT_VERSION@](migration.md)
 
-SatKit combines a **high-precision numerical orbit propagator** with **coordinate transformations** for satellite tracking and mission design. The Rust crate and NumPy-compatible Python bindings use the same models.
+SatKit is a toolkit for high-accuracy orbital dynamics, written in Rust with native Python bindings. The Python interface accepts NumPy arrays and runs the numerical calculations in compiled Rust.
+
+It includes a high-precision numerical orbit propagator with detailed force models for Earth’s gravity, atmospheric drag, solar radiation pressure, third-body gravity, solid Earth tides, and relativistic effects. It provides full-fidelity coordinate transformations following the IERS 2010 Conventions, a dedicated time system supporting UTC, TAI, TT, TDB, UT1, and GPS, and standard SGP4 propagation of TLEs and OMMs.
+
+Additional capabilities include orbit determination, maneuver modeling, covariance propagation, planetary ephemerides, and Lambert targeting.
 
 <div class="grid cards featured" markdown>
 
 -   **[:material-orbit: Numerical orbit propagation](guide/forces.md)**
 
-    Start with a position and velocity. Choose an [integrator](guide/integrators.md) and model Earth’s gravity, the Sun and Moon, atmospheric drag and solar radiation pressure. Add maneuvers or custom forces and propagate the orbit and its covariance.
+    Choose an [integrator](guide/integrators.md) such as adaptive Runge–Kutta or fixed-step Gauss–Jackson. Use gravity fields up to degree and order 70, add custom forces, and integrate the state transition matrix alongside the orbit.
+
+    In seven-day [NASA GMAT comparisons](guide/gmat_validation.md#measured-agreement) from LEO to GEO, maximum position differences ranged from **2 to 13 cm** with matched 2×2 EGM96 gravity and Sun and Moon gravity.
 
     [Compare a GPS orbit with precise ephemerides →](tutorials/gps-example.py)
 
 -   **[:material-axis-arrow: Coordinate transforms](tutorials/coordinate-frames.py)**
 
-    Convert position and velocity between inertial GCRF, Earth-fixed ITRF and SGP4’s TEME frame. SatKit uses the IERS 2010 conventions and Earth orientation data to account for precession, nutation, Earth rotation and polar motion.
+    Transform positions and velocities between GCRF, ITRF, and TEME. The GCRF–ITRF transformation combines IAU 2006/2000A precession and nutation with Earth rotation and polar motion, including the velocity correction for Earth’s rotation.
+
+    In [Vallado’s Example 3-14](guide/references.md#vallado2013), the ITRF-to-GCRF result differed from the published state by **0.28 m** in position and **0.63 mm/s** in velocity.
 
     [Convert an orbit into a ground track →](getting-started/quickstart.md#3-sgp4-and-a-ground-track)
 
@@ -90,7 +98,7 @@ SGP4 works offline. Earth-fixed coordinates and UT1 use Earth orientation data. 
 
 ## Accuracy and validation
 
-In seven-day tests from low Earth orbit to geostationary orbit, maximum position differences from NASA GMAT ranged from **2 to 13 cm** with matched low-degree gravity and Sun and Moon forces. The [GMAT comparison](guide/gmat_validation.md) describes the test conditions and separate drag cases.
+The comparisons above measure agreement with specific reference cases. Orbit prediction accuracy also depends on the initial state, force model, and available [Earth orientation and space weather data](getting-started/datacoverage.md). The [GMAT validation guide](guide/gmat_validation.md) covers all 25 trajectories, including separate drag and deep-space cases.
 
 ## Questions, bugs and contributions
 
