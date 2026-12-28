@@ -19,7 +19,7 @@ use satkit::lpephem::sun;
 ///     numpy.ndarray: 3-element array or Nx3 array representing sun position in GCRF frame at input time[s].  Units are meters
 #[pyfunction]
 pub fn pos_gcrf(time: &Bound<'_, PyAny>) -> Result<Py<PyAny>> {
-    pyutils::py_vec3_of_time_result_arr(&|t| Ok(sun::pos_gcrf(t)), time)
+    pyutils::py_vec3_of_time_result_arr(|t| Ok(sun::pos_gcrf(t)), time)
 }
 
 /// Sun position in the Mean-of-Date Frame
@@ -36,7 +36,7 @@ pub fn pos_gcrf(time: &Bound<'_, PyAny>) -> Result<Py<PyAny>> {
 ///     numpy.ndarray: 3-element array or Nx3 array representing sun position in MOD frame at input time[s].  Units are meters
 #[pyfunction]
 pub fn pos_mod(time: &Bound<'_, PyAny>) -> Result<Py<PyAny>> {
-    pyutils::py_vec3_of_time_result_arr(&|t| Ok(sun::pos_mod(t)), time)
+    pyutils::py_vec3_of_time_result_arr(|t| Ok(sun::pos_mod(t)), time)
 }
 
 /// Sunrise and sunset times on a calendar date at the given location.

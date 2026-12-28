@@ -262,12 +262,7 @@ impl PyPropResult {
     fn phi(&self, py: Python) -> PyResult<Py<PyAny>> {
         match &self.0 {
             PyPropResultType::R1(_) => Ok(py.None()),
-            PyPropResultType::R7(r) => slice2py2d(
-                py,
-                r.state_end.block::<6, 6>(0, 1).transpose().as_slice(),
-                6,
-                6,
-            ),
+            PyPropResultType::R7(r) => matrix2py(py, &r.state_end.block::<6, 6>(0, 1)),
         }
     }
 
@@ -407,40 +402,21 @@ impl PyPropResult {
         let times = input.times;
 
         if input.scalar {
-            self.interp_at(py, &times[0], output_phi)
-        } else if !output_phi {
-            // Batch interpolation — returns Nx6 numpy array
-            let (flat, n): (Vec<f64>, usize) = each!(&self.0, r => {
-                let results = r
-                    .interp_batch(&times)
-                    .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
-                let flat = results
-                    .iter()
-                    .flat_map(|r| r.as_slice().iter().copied().take(6))
-                    .collect();
-                (flat, results.len())
-            });
-            slice2py2d(py, &flat, n, 6)
-        } else {
-            use numpy::{PyArray1, PyArrayMethods};
-            let PyPropResultType::R7(r) = &self.0 else {
-                unreachable!("checked STM availability above")
-            };
-            let results = r
-                .interp_batch(&times)
-                .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
-            let n = results.len();
-            let mut states = Vec::with_capacity(n * 6);
-            let mut phi = Vec::with_capacity(n * 36);
-            for result in results {
-                states.extend_from_slice(&result.as_slice()[..6]);
-                // numeris stores columns contiguously. NumPy expects row-major matrices.
-                phi.extend_from_slice(result.block::<6, 6>(0, 1).transpose().as_slice());
-            }
-            let states = PyArray1::from_vec(py, states).reshape([n, 6])?;
-            let phi = PyArray1::from_vec(py, phi).reshape([n, 6, 6])?;
-            (states, phi).into_py_any(py)
+            return self.interp_at(py, &times[0], output_phi);
         }
+        each!(&self.0, r => {
+            let results = r.interp_batch(&times)
+                .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
+            let states = rows2py::<6>(py, results.iter()
+                .map(|s| std::array::from_fn(|i| s[(i, 0)]))
+                .collect())?;
+            if !output_phi {
+                return Ok(states);
+            }
+            // The availability check above guarantees seven columns.
+            let phi = matrices2py(py, results.iter().map(|s| s.block::<6, 6>(0, 1)))?;
+            (states, phi).into_py_any(py)
+        })
     }
 }
 
@@ -462,8 +438,8 @@ impl PyPropResult {
                 if !output_phi {
                     return Ok(state);
                 }
-                let phi = res.block::<6, 6>(0, 1).transpose();
-                (state, slice2py2d(py, phi.as_slice(), 6, 6)?).into_py_any(py)
+                let phi = matrix2py(py, &res.block::<6, 6>(0, 1))?;
+                (state, phi).into_py_any(py)
             }
         }
     }

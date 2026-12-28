@@ -5,7 +5,7 @@ use satkit::Instant;
 use crate::pyecom::{ecom_from_block, encode_ecom_block, PyEcomParams, ECOM_BLOCK_LEN};
 use crate::pyinstant::{PyInstant, TimeArg};
 use crate::pythrust::{py_thrusts_to_profile, PyThrust};
-use crate::pyutils::to_vector3;
+use crate::pyutils::{extract_pv, to_vector3, vec2py};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict, PyTuple, PyType};
 use pyo3::IntoPyObjectExt;
@@ -531,10 +531,9 @@ impl PySatProperties {
         pos: &Bound<'_, PyAny>,
         vel: &Bound<'_, PyAny>,
     ) -> PyResult<Option<Py<PyAny>>> {
-        let pos = to_vector3(pos, "pos")?;
-        let vel = to_vector3(vel, "vel")?;
+        let (pos, vel) = extract_pv(pos, vel)?;
         SatProperties::thrust_accel(&self.0, &time.0, &pos, &vel)
-            .map(|a| numpy::PyArray1::from_slice(py, a.as_slice()).into_py_any(py))
+            .map(|a| vec2py(py, &a))
             .transpose()
     }
 

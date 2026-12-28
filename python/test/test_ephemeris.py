@@ -5,6 +5,21 @@ import satkit as sk
 
 
 class TestJPLEphem:
+    @pytest.mark.parametrize("fn", [sk.jplephem.geocentric_state, sk.jplephem.barycentric_state])
+    def test_state_batch_layout(self, fn):
+        body = sk.solarsystem.Moon
+        t = sk.time(2024, 1, 1)
+        for times in ([], [t], [t + sk.duration(minutes=1), t, t]):
+            pos, vel = fn(body, times)
+            assert pos.shape == vel.shape == (len(times), 3)
+            assert pos.dtype == vel.dtype == np.float64
+            assert pos.flags.c_contiguous and vel.flags.c_contiguous
+            assert not np.shares_memory(pos, vel)
+            for i, epoch in enumerate(times):
+                np.testing.assert_array_equal((pos[i], vel[i]), fn(body, epoch))
+        with pytest.raises(RuntimeError, match="Invalid Julian date"):
+            fn(body, [t, sk.time(3000, 1, 1)])
+
     def test_jplephem_testvecs(self, testvec_dir):
         """
         Test JPL ephemeris against test vectors provided by JPL

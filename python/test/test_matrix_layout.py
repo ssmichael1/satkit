@@ -162,6 +162,10 @@ class TestStateTransitionMatrix:
         )
         _, phi = r.interp(self.t0 + self.dt, output_phi=True)
         self._check(phi)
+        states, matrices = r.interp([self.t0 + self.dt, self.t0], output_phi=True)
+        assert states.flags.c_contiguous and matrices.flags.c_contiguous
+        np.testing.assert_array_equal(matrices[0], phi)
+        np.testing.assert_array_equal(matrices[1], np.eye(6))
 
     def test_interp_many_times_matches_scalar(self):
         r = sk.propagate(

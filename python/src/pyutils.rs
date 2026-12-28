@@ -5,9 +5,7 @@ use satkit::mathtypes::*;
 use satkit::Instant;
 
 use numpy as np;
-use numpy::ndarray;
 
-use numpy::IntoPyArray;
 use numpy::PyArray1;
 use numpy::PyArrayMethods;
 use pyo3::prelude::*;
@@ -141,6 +139,11 @@ pub fn to_vector3(obj: &Bound<'_, PyAny>, what: &str) -> PyResult<Vector3> {
         )));
     }
     Ok(numeris::vector![a[0], a[1], a[2]])
+}
+
+/// Keep the pos/vel argument names and left-to-right validation consistent.
+pub fn extract_pv(pos: &Bound<'_, PyAny>, vel: &Bound<'_, PyAny>) -> PyResult<(Vector3, Vector3)> {
+    Ok((to_vector3(pos, "pos")?, to_vector3(vel, "vel")?))
 }
 
 /// Define `$vis fn $f(&Bound<PyAny>) -> PyResult<$t>` for
@@ -300,33 +303,6 @@ macro_rules! enum_pickle {
     };
 }
 
-pub fn py_vec3_of_time_result_arr(
-    cfunc: &(dyn Fn(&Instant) -> Result<Vector3> + Sync),
-    tmarr: &Bound<'_, PyAny>,
-) -> Result<Py<PyAny>> {
-    let TimeInput { times: tm, scalar } = tmarr.to_time_input()?;
-    let py = tmarr.py();
-    match (scalar, tm.len()) {
-        (true, _) => {
-            let v = cfunc(&tm[0])?;
-            Ok(np::PyArray1::from_slice(py, v.as_slice()).into_py_any(py)?)
-        }
-        (false, n) => {
-            // Release the GIL for the computation over the full time array
-            let vals: Result<Vec<f64>> = py.detach(|| {
-                let mut vals = Vec::with_capacity(n * 3);
-                for time in tm.iter() {
-                    vals.extend_from_slice(cfunc(time)?.as_slice());
-                }
-                Ok(vals)
-            });
-            Ok(np::PyArray1::from_vec(py, vals?)
-                .reshape([n, 3])?
-                .into_py_any(py)?)
-        }
-    }
-}
-
 /// Convert a real numeric array-like to a fixed-size matrix: `M * N`
 /// elements in a 1-D array-like (filled in storage order, so a 3-vector or a
 /// 6-vector reads as written) or an `M x N` 2-D one.
@@ -380,128 +356,150 @@ pub fn py_to_smatrix<const M: usize, const N: usize>(obj: &Bound<PyAny>) -> Resu
     Ok(m)
 }
 
-/// A float for a scalar time, or a 1-D float64 numpy array for a list /
-/// array of times (the GIL is released over the array)
-pub fn py_f64_of_time_arr(
-    cfunc: fn(&Instant) -> f64,
-    tmarr: &Bound<'_, PyAny>,
+/// Evaluate once for a scalar or collect a batch outside the GIL. The
+/// collectors choose the Python representation (list, ndarray or pair).
+/// In particular, a one-element sequence always takes the batch path.
+fn map_times<T, B: FromIterator<T> + Send>(
+    time: &Bound<'_, PyAny>,
+    eval: impl Fn(&Instant) -> Result<T> + Sync,
+    single: impl FnOnce(T) -> PyResult<Py<PyAny>>,
+    batch: impl FnOnce(B) -> PyResult<Py<PyAny>>,
 ) -> Result<Py<PyAny>> {
-    let TimeInput { times: tm, scalar } = tmarr.to_time_input()?;
-    let py = tmarr.py();
-    match scalar {
-        true => Ok(cfunc(&tm[0]).into_py_any(py)?),
-        false => {
-            let vals: Vec<f64> = py.detach(|| tm.iter().map(cfunc).collect());
-            Ok(PyArray1::from_vec(py, vals).into_py_any(py)?)
-        }
+    let TimeInput { times, scalar } = time.to_time_input()?;
+    if scalar {
+        return Ok(single(eval(&times[0])?)?);
     }
+    let values = time
+        .py()
+        .detach(|| times.iter().map(&eval).collect::<Result<B>>())?;
+    Ok(batch(values)?)
 }
 
-/// `cfunc` of a scalar time, or a Python list of its results for a list /
-/// array of times (for results that are not numbers; see
-/// [`py_f64_of_time_arr`] for those)
-pub fn py_func_of_time_arr<'a, T: IntoPyObject<'a> + Send>(
-    cfunc: fn(&Instant) -> T,
-    tmarr: &Bound<'a, PyAny>,
-) -> Result<Py<PyAny>> {
-    let TimeInput { times: tm, scalar } = tmarr.to_time_input()?;
-    let py = tmarr.py();
-
-    match scalar {
-        true => Ok(cfunc(&tm[0]).into_py_any(py)?),
-        false => {
-            // Release the GIL for the computation over the full time array
-            let tvec: Vec<T> = py.detach(|| tm.iter().map(cfunc).collect());
-            Ok(tvec.into_py_any(py)?)
-        }
-    }
+pub fn py_f64_of_time_arr(f: fn(&Instant) -> f64, time: &Bound<'_, PyAny>) -> Result<Py<PyAny>> {
+    let py = time.py();
+    map_times(
+        time,
+        |t| Ok(f(t)),
+        |x| x.into_py_any(py),
+        |xs| PyArray1::from_vec(py, xs).into_py_any(py),
+    )
 }
 
-#[inline]
+/// Non-numeric results (e.g. phases and quaternions) form a Python list.
+pub fn py_func_of_time_arr<'py, T: IntoPyObject<'py> + Send>(
+    f: impl Fn(&Instant) -> Result<T> + Sync,
+    time: &Bound<'py, PyAny>,
+) -> Result<Py<PyAny>> {
+    let py = time.py();
+    map_times(
+        time,
+        f,
+        |x| x.into_py_any(py),
+        |xs: Vec<T>| xs.into_py_any(py),
+    )
+}
+
 pub fn py_quat_from_time_arr(
-    cfunc: fn(&Instant) -> Quaternion,
-    tmarr: &Bound<'_, PyAny>,
+    f: fn(&Instant) -> Quaternion,
+    time: &Bound<'_, PyAny>,
 ) -> Result<Py<PyAny>> {
-    py_quat_from_time_result_arr(|t| Ok(cfunc(t)), tmarr)
+    py_quat_from_time_result_arr(|t| Ok(f(t)), time)
 }
 
-/// A quaternion for a scalar time, or a list of them for a time array (the
-/// GIL is released over the array); the first error is returned
-pub fn py_quat_from_time_result_arr<F>(cfunc: F, tmarr: &Bound<'_, PyAny>) -> Result<Py<PyAny>>
-where
-    F: Fn(&Instant) -> Result<Quaternion> + Sync,
-{
-    let TimeInput { times: tm, scalar } = tmarr.to_time_input()?;
-    let py = tmarr.py();
-    match scalar {
-        true => Ok(PyQuaternion(cfunc(&tm[0])?).into_py_any(py)?),
-        false => {
-            // Release the GIL for the computation over the full time array
-            let quats: Vec<PyQuaternion> = py.detach(|| {
-                tm.iter()
-                    .map(|x| cfunc(x).map(PyQuaternion))
-                    .collect::<Result<_>>()
-            })?;
-            Ok(quats.into_py_any(py)?)
-        }
-    }
+pub fn py_quat_from_time_result_arr(
+    f: impl Fn(&Instant) -> Result<Quaternion> + Sync,
+    time: &Bound<'_, PyAny>,
+) -> Result<Py<PyAny>> {
+    py_func_of_time_arr(|t| f(t).map(PyQuaternion), time)
 }
 
-#[inline]
-pub fn vec2py<const T: usize>(py: Python, v: &Vector<T>) -> PyResult<Py<PyAny>> {
-    PyArray1::from_slice(py, v.as_slice()).into_py_any(py)
+fn xyz(v: Vector3) -> [f64; 3] {
+    [v[0], v[1], v[2]]
+}
+
+pub fn py_vec3_of_time_result_arr(
+    f: impl Fn(&Instant) -> Result<Vector3> + Sync,
+    time: &Bound<'_, PyAny>,
+) -> Result<Py<PyAny>> {
+    let py = time.py();
+    map_times(
+        time,
+        |t| f(t).map(xyz),
+        |v| slice2py1d(py, &v),
+        |vs| rows2py(py, vs),
+    )
+}
+
+pub fn tuple_func_of_time_arr(
+    f: impl Fn(&Instant) -> Result<(Vector3, Vector3)> + Sync,
+    time: &Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    let py = time.py();
+    // Collect directly into separate position and velocity buffers.
+    type Rows = Vec<[f64; 3]>;
+    // Keep the original ndarray layout, including zero strides for empty pairs.
+    let array = |rows: Rows| {
+        use numpy::IntoPyArray;
+        np::ndarray::Array2::from_shape_vec((rows.len(), 3), rows.into_flattened())
+            .map(|a| a.into_pyarray(py))
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))
+    };
+    Ok(map_times(
+        time,
+        |t| {
+            let (p, v) =
+                f(t).map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))?;
+            Ok((xyz(p), xyz(v)))
+        },
+        |(p, v)| (slice2py1d(py, &p)?, slice2py1d(py, &v)?).into_py_any(py),
+        |(p, v): (Rows, Rows)| (array(p)?, array(v)?).into_py_any(py),
+    )?)
+}
+
+pub fn vec2py<const N: usize>(py: Python, v: &Vector<N>) -> PyResult<Py<PyAny>> {
+    slice2py1d(py, v.as_slice())
 }
 
 pub fn slice2py1d(py: Python, s: &[f64]) -> PyResult<Py<PyAny>> {
     PyArray1::from_slice(py, s).into_py_any(py)
 }
 
+/// A borrowed slice already in row-major order.
 pub fn slice2py2d(py: Python, s: &[f64], rows: usize, cols: usize) -> PyResult<Py<PyAny>> {
     PyArray1::from_slice(py, s)
         .reshape([rows, cols])?
         .into_py_any(py)
 }
 
-#[inline]
-pub fn tuple_func_of_time_arr<F>(cfunc: F, tmarr: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>>
-where
-    F: Fn(&Instant) -> Result<(Vector3, Vector3)> + Sync,
-{
-    let TimeInput { times: tm, scalar } = tmarr.to_time_input()?;
-    let py = tmarr.py();
-    match scalar {
-        true => match cfunc(&tm[0]) {
-            Ok(r) => (
-                PyArray1::from_slice(py, r.0.as_slice()),
-                PyArray1::from_slice(py, r.1.as_slice()),
-            )
-                .into_py_any(py),
-            Err(e) => Err(pyo3::exceptions::PyRuntimeError::new_err(e.to_string())),
-        },
-        false => {
-            // Release the GIL for the computation over the full time array
-            let arrs = py.detach(|| -> PyResult<_> {
-                let mut pout = ndarray::Array2::<f64>::zeros([tm.len(), 3]);
-                let mut vout = ndarray::Array2::<f64>::zeros([tm.len(), 3]);
+/// Transfer owned rows without another copy, retaining width for empty arrays.
+pub fn rows2py<const N: usize>(py: Python, rows: Vec<[f64; N]>) -> PyResult<Py<PyAny>> {
+    let n = rows.len();
+    PyArray1::from_vec(py, rows.into_flattened())
+        .reshape([n, N])?
+        .into_py_any(py)
+}
 
-                for (i, tm) in tm.iter().enumerate() {
-                    match cfunc(tm) {
-                        Ok(r) => {
-                            for j in 0..3 {
-                                pout[(i, j)] = r.0[j];
-                                vout[(i, j)] = r.1[j];
-                            }
-                        }
-                        Err(e) => {
-                            return Err(pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))
-                        }
-                    }
-                }
-                Ok((pout, vout))
-            })?;
-            (arrs.0.into_pyarray(py), arrs.1.into_pyarray(py)).into_py_any(py)
-        }
+/// numeris stores columns consecutively. NumPy reads rows consecutively.
+pub fn matrix2py<const R: usize, const C: usize>(
+    py: Python,
+    m: &Matrix<R, C>,
+) -> PyResult<Py<PyAny>> {
+    slice2py2d(py, m.transpose().as_slice(), R, C)
+}
+
+/// Stack matrices along the leading axis in the same order as matrix2py.
+pub fn matrices2py<const R: usize, const C: usize>(
+    py: Python,
+    matrices: impl ExactSizeIterator<Item = Matrix<R, C>>,
+) -> PyResult<Py<PyAny>> {
+    let n = matrices.len();
+    let mut data = Vec::with_capacity(n * R * C);
+    for m in matrices {
+        data.extend_from_slice(m.transpose().as_slice());
     }
+    PyArray1::from_vec(py, data)
+        .reshape([n, R, C])?
+        .into_py_any(py)
 }
 
 /// Extract a single `satkit::Instant` from a Python object.

@@ -9,7 +9,7 @@ use pyo3::IntoPyObjectExt;
 
 use satkit::mathtypes::*;
 
-use crate::pyutils::{slice2py2d, to_f64_ndarray, to_vector3, vec2py};
+use crate::pyutils::{matrix2py, to_f64_ndarray, to_vector3, vec2py};
 
 use anyhow::Result;
 
@@ -313,9 +313,7 @@ impl PyQuaternion {
     /// Returns:
     ///     numpy.ndarray: 3x3 numpy array representing rotation matrix
     fn to_rotation_matrix(&self, py: Python) -> PyResult<Py<PyAny>> {
-        // numeris storage is column-major: the transpose's is row-major
-        let rot = self.0.to_rotation_matrix();
-        slice2py2d(py, rot.transpose().as_slice(), 3, 3)
+        matrix2py(py, &self.0.to_rotation_matrix())
     }
 
     ///Return rotation represented as "roll", "pitch", "yaw" euler angles in radians.

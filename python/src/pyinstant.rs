@@ -540,7 +540,7 @@ impl PyInstant {
         stop: TimeArg,
         step: &Bound<'_, PyAny>,
     ) -> PyResult<Py<PyAny>> {
-        let step = crate::pypropagate::duration_like(step, "step")?.ok_or_else(|| {
+        let step = crate::pyduration::duration_like(step, "step")?.ok_or_else(|| {
             pyo3::exceptions::PyTypeError::new_err("step must be a duration, timedelta or seconds")
         })?;
         let stride = i128::from(step.as_microseconds());

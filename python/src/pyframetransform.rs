@@ -394,8 +394,7 @@ fn orbit_frame_state(
              rotation_with_state, qitrf2gcrf, qteme2gcrf, etc.) instead"
         )));
     }
-    let p = to_vector3(pos, "pos")?;
-    let v = to_vector3(vel, "vel")?;
+    let (p, v) = extract_pv(pos, vel)?;
     if !p.iter().chain(v.iter()).all(|x| x.is_finite()) {
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
             "{func}: pos and vel must be finite"
@@ -455,11 +454,7 @@ pub fn to_gcrf(
     let rust_frame: satkit::Frame = frame.into();
     let (pos_vec, vel_vec) = orbit_frame_state("to_gcrf", rust_frame, pos, vel)?;
     let dcm = ft::to_gcrf(rust_frame, &pos_vec, &vel_vec)?;
-    // numeris matrices are column-major while numpy's reshape is
-    // row-major; flatten the transpose so the numpy array has the same
-    // element layout as the Rust matrix (previously this returned the
-    // transposed, i.e. inverse, rotation).
-    Ok(slice2py2d(py, dcm.transpose().as_slice(), 3, 3)?)
+    Ok(matrix2py(py, &dcm)?)
 }
 
 /// Return the DCM that transforms a 3-vector from GCRF into the given
@@ -491,8 +486,7 @@ pub fn from_gcrf(
     let rust_frame: satkit::Frame = frame.into();
     let (pos_vec, vel_vec) = orbit_frame_state("from_gcrf", rust_frame, pos, vel)?;
     let dcm = ft::from_gcrf(rust_frame, &pos_vec, &vel_vec)?;
-    // Column-major -> row-major via transpose; see `to_gcrf`.
-    Ok(slice2py2d(py, dcm.transpose().as_slice(), 3, 3)?)
+    Ok(matrix2py(py, &dcm)?)
 }
 
 /// Rotation from the Mean-of-Date frame (MOD) to the Geocentric Celestial
@@ -756,8 +750,7 @@ fn state_transform_batch(
         ));
     }
 
-    let p = to_vector3(pos, "pos")?;
-    let v = to_vector3(vel, "vel")?;
+    let (p, v) = extract_pv(pos, vel)?;
     let t = instant_from_pyany(time)?;
     let (po, vo) = cfunc(&p, &v, &t);
     let py = time.py();
@@ -1097,8 +1090,7 @@ pub fn rotation_with_state(
     let vel = required_arg("rotation_with_state", "vel", vel)?;
     satkit::frametransform::ierstable::preload()?;
     let t = instant_from_pyany(tm)?;
-    let p = to_vector3(pos, "pos")?;
-    let v = to_vector3(vel, "vel")?;
+    let (p, v) = extract_pv(pos, vel)?;
     let (from, to): (satkit::Frame, satkit::Frame) = (from_frame.into(), to_frame.into());
     if from != to && (is_orbit_frame(from) || is_orbit_frame(to)) {
         check_orbit_plane("rotation_with_state", &p, &v)?;

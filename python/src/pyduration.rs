@@ -35,6 +35,57 @@ pub(crate) fn check_duration_value(value: f64, us_per_unit: f64, what: &str) -> 
     Ok(())
 }
 
+/// Read the two exact duration representations without going through float seconds.
+fn exact_duration(obj: &Bound<'_, PyAny>) -> PyResult<Option<Duration>> {
+    if let Ok(d) = obj.cast::<PyDuration>() {
+        return Ok(Some(d.borrow().0));
+    }
+    obj.cast::<PyDelta>()
+        .ok()
+        .map(timedelta_to_duration)
+        .transpose()
+}
+
+fn checked_seconds(seconds: f64, name: &str) -> PyResult<Duration> {
+    check_duration_value(seconds, US_PER_SECOND, name)?;
+    Ok(Duration::from_seconds(seconds))
+}
+
+/// Propagation and sampling accept only int or float seconds, excluding bool.
+/// None lets satstate.propagate try an absolute time instead.
+pub(crate) fn duration_like(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Option<Duration>> {
+    use pyo3::types::{PyBool, PyFloat, PyInt};
+    if !obj.is_instance_of::<PyBool>()
+        && (obj.is_instance_of::<PyFloat>() || obj.is_instance_of::<PyInt>())
+    {
+        return checked_seconds(obj.extract()?, name).map(Some);
+    }
+    exact_duration(obj)
+}
+
+/// Required propagation or OEM duration, with the argument named in errors.
+pub(crate) fn required_duration(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Duration> {
+    duration_like(obj, name)?.ok_or_else(|| {
+        pyo3::exceptions::PyTypeError::new_err(format!(
+            "{name} must be a satkit.duration, a datetime.timedelta or a number of seconds, got {}",
+            obj.get_type()
+        ))
+    })
+}
+
+/// Kepler and Lambert historically also allow objects implementing __float__.
+pub(crate) fn numeric_duration(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Duration> {
+    if let Some(duration) = exact_duration(obj)? {
+        return Ok(duration);
+    }
+    let seconds = obj.extract::<f64>().map_err(|_| {
+        pyo3::exceptions::PyTypeError::new_err(format!(
+            "{name} must be a satkit.duration, a datetime.timedelta or a number of seconds"
+        ))
+    })?;
+    checked_seconds(seconds, name)
+}
+
 /// The `OverflowError` for time or duration arithmetic whose result is
 /// beyond the ±2^63-microsecond range (about ±292,000 years). The core
 /// operators saturate there; the bindings use the checked forms and raise.
