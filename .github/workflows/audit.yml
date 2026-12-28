@@ -22,6 +22,49 @@ jobs:
       - name: Audit dependencies (RustSec advisories)
         run: cargo audit
 
+  msrv:
+    name: Minimum supported Rust version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the minimum Rust version
+        id: msrv
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "satkit") | .rust_version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+      - run: cargo check --locked -p satkit --lib
+
+  python-312:
+    name: Python 3.12 compatibility
+    runs-on: ubuntu-latest
+    env:
+      SATKIT_DATA: astro-data
+      SATKIT_TESTVEC_ROOT: satkit-testvecs
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/satkit-data
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: python-3.12
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: pip install -e ".[test]"
+      - run: pytest python/test/
+      - name: Offline smoke test
+        env:
+          SATKIT_DATA: ${{ runner.temp }}/satkit-empty-data
+          SATKIT_OFFLINE: "1"
+        run: |
+          mkdir -p "$SATKIT_DATA"
+          pytest python/test/test_offline.py -v
+
   # Deep property-test runs. On pushes and PRs the property suites run a
   # few hundred cases per property from a fixed seed (build.yml), so a PR's
   # result never depends on the draw. Once a week they run here, randomly
