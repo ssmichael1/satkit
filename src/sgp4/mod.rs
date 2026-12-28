@@ -47,6 +47,8 @@ mod sgp4init;
 pub use error::{Error, Result, SGP4Error};
 pub use sgp4_impl::sgp4;
 pub use sgp4_impl::sgp4_full;
+#[doc(hidden)]
+pub use sgp4_impl::sgp4_full_into;
 pub use sgp4_impl::SGP4State;
 
 /// Canonical inputs required to initialize an SGP4 `SatRec`.

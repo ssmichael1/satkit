@@ -37,9 +37,6 @@
 use std::f64::consts::PI;
 
 use super::{
-    gcrf_to_itrf_state, gcrf_to_itrf_state_approx, itrf_to_gcrf_state, itrf_to_gcrf_state_approx,
-};
-use super::{
     qcirs2gcrs, qitrf2gcrf, qitrf2gcrf_approx, qitrf2tirs, qteme2gcrf, qteme2itrf, qteme2pef,
     qtirs2cirs, Error, Result,
 };
@@ -297,10 +294,7 @@ pub fn transform_state<T: TimeLike>(
     pos: &Vector3,
     vel: &Vector3,
 ) -> Result<(Vector3, Vector3)> {
-    if from == to {
-        return Ok((*pos, *vel));
-    }
-    state_dispatch(from, to, t, pos, vel, /* approx = */ false)
+    Ok(prepare_state_transform(from, to, t, false)?.apply(*pos, *vel))
 }
 
 /// State (position + velocity) transform using the approximate reduction
@@ -317,18 +311,13 @@ pub fn transform_state_approx<T: TimeLike>(
     pos: &Vector3,
     vel: &Vector3,
 ) -> Result<(Vector3, Vector3)> {
-    if from == to {
-        return Ok((*pos, *vel));
-    }
-    reject_for_approx(from)?;
-    reject_for_approx(to)?;
-    state_dispatch(from, to, t, pos, vel, /* approx = */ true)
+    Ok(prepare_state_transform(from, to, t, true)?.apply(*pos, *vel))
 }
 
 // ───── internal dispatch ─────────────────────────────────────────────────
 
 /// Reject TIRS / CIRS for approx-mode operations. Orbit frames are rejected
-/// downstream by [`canonical_rotation_approx`] / [`state_dispatch`].
+/// downstream by [`canonical_rotation_approx`] / [`prepare_state_transform`].
 fn reject_for_approx(frame: Frame) -> Result<()> {
     match frame {
         Frame::TIRS | Frame::CIRS => Err(Error::ApproxNotSupportedForFrame { frame }),
@@ -437,6 +426,72 @@ fn canonical_rotation_approx<T: TimeLike>(from: Frame, to: Frame, t: &T) -> Resu
     Ok(q)
 }
 
+/// Rotations on either side of the Earth-rotation correction, in application
+/// order. Keep the individual rotations to preserve scalar rounding.
+pub struct StateTransform {
+    before: [Option<Quaternion>; 2],
+    sweep: Option<Sweep>,
+    after: [Option<Quaternion>; 2],
+}
+
+enum Sweep {
+    Add,
+    Remove,
+}
+
+impl StateTransform {
+    pub fn apply(&self, mut p: Vector3, mut v: Vector3) -> (Vector3, Vector3) {
+        for q in self.before.iter().flatten() {
+            p = *q * p;
+            v = *q * v;
+        }
+        if let Some(sweep) = &self.sweep {
+            let omega: Vector3 = numeris::vector![0.0, 0.0, crate::consts::OMEGA_EARTH];
+            let correction = omega.cross(&p);
+            v = match sweep {
+                Sweep::Add => v + correction,
+                Sweep::Remove => v - correction,
+            };
+        }
+        for q in self.after.iter().flatten() {
+            p = *q * p;
+            v = *q * v;
+        }
+        (p, v)
+    }
+}
+
+// Apply the sweep in TIRS, where the spin axis is exactly +z. Approximate
+// transforms neglect polar motion and apply it directly in ITRF.
+pub(super) fn earth_transform<T: TimeLike>(
+    t: &T,
+    to_inertial: bool,
+    approx: bool,
+) -> StateTransform {
+    let (polar, celestial) = if approx {
+        (None, qitrf2gcrf_approx(t))
+    } else {
+        let eop = crate::earth_orientation_params::get_or_zero(t);
+        (
+            Some(super::qitrf2tirs_with_eop(&eop, t)),
+            super::qcirs2gcrs_dxdy(t, Some((eop[4], eop[5]))) * qtirs2cirs(t),
+        )
+    };
+    if to_inertial {
+        StateTransform {
+            before: [None, polar],
+            sweep: Some(Sweep::Add),
+            after: [Some(celestial), None],
+        }
+    } else {
+        StateTransform {
+            before: [None, Some(celestial.conjugate())],
+            sweep: Some(Sweep::Remove),
+            after: [polar.map(|q| q.conjugate()), None],
+        }
+    }
+}
+
 /// Common implementation for [`transform_state`] / [`transform_state_approx`].
 ///
 /// Frame classification for state transforms:
@@ -444,7 +499,7 @@ fn canonical_rotation_approx<T: TimeLike>(from: Frame, to: Frame, t: &T) -> Resu
 ///     [`Frame::ITRF`], [`Frame::TIRS`]. Polar motion between ITRF and TIRS
 ///     is treated as a static rotation (rate ~ 1.7e-9 rad/s × r is
 ///     sub-mm/s at LEO and is neglected, matching the existing
-///     [`itrf_to_gcrf_state`] convention).
+///     [`super::itrf_to_gcrf_state`] convention).
 ///   - **Inertial** (for state-transform purposes): [`Frame::GCRF`],
 ///     [`Frame::EME2000`], [`Frame::ICRF`], [`Frame::CIRS`],
 ///     [`Frame::TEME`]. CIRS's precession rate (~50"/year ≈ 7.7e-12 rad/s)
@@ -456,123 +511,79 @@ fn canonical_rotation_approx<T: TimeLike>(from: Frame, to: Frame, t: &T) -> Resu
 ///   - rotating ↔ inertial: route via ITRF↔GCRF using the existing state
 ///     functions (which evaluate the `ω⊕ × r` sweep in TIRS where ω⊕ is
 ///     exactly along +ẑ), then chain a rotation on each side as needed.
-fn state_dispatch<T: TimeLike>(
+#[doc(hidden)]
+pub fn prepare_state_transform<T: TimeLike>(
     from: Frame,
     to: Frame,
     t: &T,
-    pos: &Vector3,
-    vel: &Vector3,
     approx: bool,
-) -> Result<(Vector3, Vector3)> {
+) -> Result<StateTransform> {
     use Frame::*;
-
-    // Orbit-dependent frames need orbit state to define their axes — not
-    // handled by this state dispatch.
+    let simple = |q| StateTransform {
+        before: [None, q],
+        sweep: None,
+        after: [None, None],
+    };
+    if from == to {
+        return Ok(simple(None));
+    }
+    if approx {
+        reject_for_approx(from)?;
+        reject_for_approx(to)?;
+    }
     if is_orbit_dependent(from) || is_orbit_dependent(to) {
         return Err(Error::OrbitFrameRequiresState { from, to });
     }
-
-    let is_rotating = is_earth_rotating;
-
-    // Case A: both inertial — straight rotation, no sweep term.
-    if !is_rotating(from) && !is_rotating(to) {
-        let q = if approx {
-            rotation_approx(from, to, t)?
+    let rotate = |a, b| {
+        if approx {
+            rotation_approx(a, b, t)
         } else {
-            rotation(from, to, t)?
-        };
-        return Ok((q * *pos, q * *vel));
-    }
-
-    // Case B: both rotating (ITRF ↔ TIRS) — polar motion only, treated as
-    // static, no sweep term.
-    if is_rotating(from) && is_rotating(to) {
-        // No approx variant: TIRS isn't part of the approximate chain. If
-        // approx was requested for one of these, reject_for_approx() would
-        // already have caught TIRS upstream.
-        let q = rotation(from, to, t)?;
-        return Ok((q * *pos, q * *vel));
-    }
-
-    // Case T: TEME ↔ ITRF / TIRS. TEME → PEF is GMST82 alone and PEF
-    // (satkit's TIRS) → ITRF is polar motion: no precession-nutation, so the
-    // transform is exact in both modes and does not go via GCRF (the
-    // approximate GCRF leg neglects polar motion, which TEME → ITRF needs).
-    // The sweep term is applied in PEF, where ω⊕ is along +z.
-    if (from == TEME && is_rotating(to)) || (is_rotating(from) && to == TEME) {
-        let omega: Vector3 = numeris::vector![0.0, 0.0, crate::consts::OMEGA_EARTH];
-        let q_teme2pef = qteme2pef(t);
-        if from == TEME {
-            let p_pef = q_teme2pef * *pos;
-            let v_pef = q_teme2pef * *vel - omega.cross(&p_pef);
-            let q = rotation(TIRS, to, t)?;
-            return Ok((q * p_pef, q * v_pef));
+            rotation(a, b, t)
         }
-        let q = rotation(from, TIRS, t)?;
-        let p_pef = q * *pos;
-        let v_pef = q * *vel;
-        let q_pef2teme = q_teme2pef.conjugate();
-        return Ok((
-            q_pef2teme * p_pef,
-            q_pef2teme * (v_pef + omega.cross(&p_pef)),
-        ));
+    };
+    let to_inertial = is_earth_rotating(from);
+    if to_inertial == is_earth_rotating(to) {
+        return Ok(simple(Some(rotate(from, to)?)));
     }
 
-    // Case C: rotating ↔ inertial — route via ITRF↔GCRF.
-    if is_rotating(from) {
-        // Step 1: move pos/vel into ITRF basis (no sweep change; ITRF and
-        // TIRS share angular velocity to the precision we model).
-        let (p_itrf, v_itrf) = if from == ITRF {
-            (*pos, *vel)
+    // TEME uses GMST82 and polar motion in both modes, with the sweep in PEF.
+    if from == TEME || to == TEME {
+        let q = qteme2pef(t);
+        return Ok(if from == TEME {
+            StateTransform {
+                before: [None, Some(q)],
+                sweep: Some(Sweep::Remove),
+                after: [Some(rotation(TIRS, to, t)?), None],
+            }
         } else {
-            // from == TIRS
-            let q = rotation(TIRS, ITRF, t)?;
-            (q * *pos, q * *vel)
-        };
-        // Step 2: ITRF → GCRF, with the sweep term added in TIRS.
-        let (p_gcrf, v_gcrf) = if approx {
-            itrf_to_gcrf_state_approx(&p_itrf, &v_itrf, t)
-        } else {
-            itrf_to_gcrf_state(&p_itrf, &v_itrf, t)
-        };
-        // Step 3: rotate GCRF → target inertial frame.
-        let q = if approx {
-            rotation_approx(GCRF, to, t)?
-        } else {
-            rotation(GCRF, to, t)?
-        };
-        return Ok((q * p_gcrf, q * v_gcrf));
+            StateTransform {
+                before: [None, Some(rotation(from, TIRS, t)?)],
+                sweep: Some(Sweep::Add),
+                after: [Some(q.conjugate()), None],
+            }
+        });
     }
-    // Symmetric: inertial source, rotating target.
-    // Step 1: rotate from source inertial frame to GCRF.
-    let q = if approx {
-        rotation_approx(from, GCRF, t)?
+
+    let mut transform = earth_transform(t, to_inertial, approx);
+    if to_inertial {
+        if from != ITRF {
+            transform.before[0] = Some(rotation(TIRS, ITRF, t)?);
+        }
+        transform.after[1] = Some(rotate(GCRF, to)?);
     } else {
-        rotation(from, GCRF, t)?
-    };
-    let p_gcrf = q * *pos;
-    let v_gcrf = q * *vel;
-    // Step 2: GCRF → ITRF, with the sweep term subtracted in TIRS.
-    let (p_itrf, v_itrf) = if approx {
-        gcrf_to_itrf_state_approx(&p_gcrf, &v_gcrf, t)
-    } else {
-        gcrf_to_itrf_state(&p_gcrf, &v_gcrf, t)
-    };
-    // Step 3: move into target rotating basis.
-    if to == ITRF {
-        Ok((p_itrf, v_itrf))
-    } else {
-        // to == TIRS
-        let q_itrf_to_tirs = rotation(ITRF, TIRS, t)?;
-        Ok((q_itrf_to_tirs * p_itrf, q_itrf_to_tirs * v_itrf))
+        transform.before[0] = Some(rotate(from, GCRF)?);
+        if to != ITRF {
+            transform.after[1] = Some(rotation(ITRF, TIRS, t)?);
+        }
     }
+    Ok(transform)
 }
 
 // ───── tests ─────────────────────────────────────────────────────────────
 
 #[cfg(test)]
 mod tests {
-    use super::super::qgcrf2itrf;
+    use super::super::{itrf_to_gcrf_state, qgcrf2itrf};
     use super::*;
     use crate::Instant;
 

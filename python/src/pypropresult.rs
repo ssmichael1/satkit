@@ -405,14 +405,12 @@ impl PyPropResult {
             return self.interp_at(py, &times[0], output_phi);
         }
         each!(&self.0, r => {
-            let results = r.interp_batch(&times)
-                .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
-            let states = rows2py::<6>(py, results.iter()
-                .map(|s| std::array::from_fn(|i| s[(i, 0)]))
-                .collect())?;
-            if !output_phi {
-                return Ok(states);
-            }
+            let (states, results) = py.detach(|| r.interp_batch(&times).map(|results| {
+                let states = results.iter().map(|s| std::array::from_fn(|i| s[(i, 0)])).collect();
+                (states, output_phi.then_some(results))
+            })).map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
+            let states = rows2py::<6>(py, states)?;
+            let Some(results) = results else {return Ok(states)};
             // The availability check above guarantees seven columns.
             let phi = matrices2py(py, results.iter().map(|s| s.block::<6, 6>(0, 1)))?;
             (states, phi).into_py_any(py)

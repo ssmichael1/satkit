@@ -73,7 +73,7 @@ fn interp_py(
     time: &Bound<'_, PyAny>,
     method: Option<&str>,
     degree: Option<u32>,
-    one: impl Fn(&Instant, Option<Interpolation>, Option<u32>) -> Result<[f64; 6], Error>,
+    one: impl Fn(&Instant, Option<Interpolation>, Option<u32>) -> Result<[f64; 6], Error> + Sync,
 ) -> PyResult<Py<PyAny>> {
     let method = parse_method(method)?;
     let input = time.to_time_input()?;
@@ -81,11 +81,15 @@ fn interp_py(
         let state = one(&input.times[0], method, degree).map_err(oem_err)?;
         return slice2py1d(py, &state);
     }
-    let rows = input
-        .times
-        .iter()
-        .map(|t| one(t, method, degree).map_err(oem_err))
-        .collect::<PyResult<Vec<_>>>()?;
+    let rows = py
+        .detach(|| {
+            input
+                .times
+                .iter()
+                .map(|t| one(t, method, degree))
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .map_err(oem_err)?;
     rows2py(py, rows)
 }
 

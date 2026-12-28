@@ -175,3 +175,69 @@ def test_datetime64_constructor():
         sk.time.from_datetime64(np.datetime64("NaT", "us"))
     with pytest.raises(TypeError):
         sk.time.from_datetime64(value.reshape(1))
+
+
+@pytest.mark.parametrize("approximate", [False, True])
+def test_catalog_transform_matches_scalar(tle, approximate):
+    frames = [sk.frame.TEME, sk.frame.GCRF, sk.frame.ICRF, sk.frame.ITRF, sk.frame.EME2000]
+    if not approximate:
+        frames.extend([sk.frame.TIRS, sk.frame.CIRS])
+    times = sk.time.linspace(tle.epoch, tle.epoch + timedelta(minutes=20), 3)[::-1]
+    # Distinct rows and negative strides expose swapped satellite/time axes.
+    p, v = sk.sgp4(tle, sk.time.linspace(times[-1], times[0], 6))
+    p, v = (x.reshape(2, 3, 3)[:, ::-1] for x in (p, v))
+    transform = sk.frametransform.transform_state
+    for source in frames:
+        for target in frames:
+            def run(t, pos, vel):
+                return transform(source, target, t, pos, vel, approximate=approximate)
+
+            pos, vel = run(times, p, v)
+            for i in range(2):
+                for j, t in enumerate(times):
+                    expected = run(t, p[i, j], v[i, j])
+                    np.testing.assert_array_equal((pos[i, j], vel[i, j]), expected)
+
+
+def test_catalog_failed_middle_source(tle):
+    bad = sk.TLE.from_lines(ISS_2021)[0]
+    bad.ephem_type = 4
+    other = sk.TLE.from_lines(STARLINK_3118)[0]
+    times = [tle.epoch, tle.epoch + timedelta(seconds=30)]
+    sources = [tle, bad, other]
+    p, v, codes = sk.sgp4(sources, times, errflag=True, frame=sk.frame.GCRF)
+    assert codes.dtype == np.int32
+    assert codes.tolist() == [[0, 0], [int(sk.sgp4_error.unsupported)] * 2, [0, 0]]
+    assert np.isnan(p[1]).all() and np.isnan(v[1]).all()
+    for i in (0, 2):
+        expected = sk.sgp4(sources[i], times, frame=sk.frame.GCRF)
+        np.testing.assert_array_equal((p[i], v[i]), expected)
+    for grid in (times, []):
+        with pytest.raises(RuntimeError, match="element set 1 of the list"):
+            sk.sgp4(sources, grid)
+
+
+def test_shared_state_and_interpolators_across_threads(tle):
+    from concurrent.futures import ThreadPoolExecutor
+
+    t = tle.epoch
+    state = sk.satstate.from_tle(tle, t)
+    result = sk.propagate(state.to_pv(), t, duration=600, output_phi=True)
+    oem = sk.OEM.from_propagation(result, 30, object_name="ISS", object_id="1998-067A")
+    times = sk.time.linspace(t, t + timedelta(seconds=600), 257)
+    p, v = sk.sgp4(tle, times, frame=sk.frame.GCRF)
+
+    def compute():
+        return (
+            *state.propagate(600).to_pv(),
+            *result.interp(times, output_phi=True),
+            oem.interp(times),
+            *sk.frametransform.gcrf_to_itrf_state(p[::-1], v[::-1], times[::-1]),
+        )
+
+    expected = compute()
+    with ThreadPoolExecutor(2) as pool:
+        futures = [pool.submit(compute) for _ in range(4)]
+        for future in futures:
+            for actual, reference in zip(future.result(), expected, strict=True):
+                np.testing.assert_array_equal(actual, reference)

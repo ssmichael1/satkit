@@ -45,6 +45,8 @@ mod error;
 pub mod ierstable;
 mod qcirs2gcrs;
 
+#[doc(hidden)]
+pub use dispatch::prepare_state_transform;
 pub use dispatch::{
     rotation, rotation_approx, rotation_with_state, transform_state, transform_state_approx,
 };
@@ -779,28 +781,7 @@ pub fn itrf_to_gcrf_state<T: TimeLike>(
     vel_itrf: &Vector3,
     time: &T,
 ) -> (Vector3, Vector3) {
-    // Pull EOP once so both polar motion and the CIRS→GCRF dX/dY
-    // correction stay consistent.
-    let eop = crate::earth_orientation_params::get_or_zero(time);
-
-    let q_itrf_to_tirs = qitrf2tirs_with_eop(&eop, time);
-
-    // Rotate state into TIRS.
-    let pos_tirs = q_itrf_to_tirs * *pos_itrf;
-    let vel_tirs = q_itrf_to_tirs * *vel_itrf;
-
-    // Add the Earth-rotation sweep term in TIRS, where ω⊕ is exactly
-    // along +z (the CIO polar axis).
-    let omega_tirs: Vector3 = numeris::vector![0.0, 0.0, crate::consts::OMEGA_EARTH];
-    let vel_tirs_swept = vel_tirs + omega_tirs.cross(&pos_tirs);
-
-    // TIRS → CIRS → GCRF via the full IERS 2010 chain.
-    let q_tirs_to_gcrf = qcirs2gcrs_dxdy(time, Some((eop[4], eop[5]))) * qtirs2cirs(time);
-
-    let pos_gcrf = q_tirs_to_gcrf * pos_tirs;
-    let vel_gcrf = q_tirs_to_gcrf * vel_tirs_swept;
-
-    (pos_gcrf, vel_gcrf)
+    dispatch::earth_transform(time, true, false).apply(*pos_itrf, *vel_itrf)
 }
 
 /// Approximate version of [`itrf_to_gcrf_state`] using the approximate
@@ -817,11 +798,7 @@ pub fn itrf_to_gcrf_state_approx<T: TimeLike>(
     vel_itrf: &Vector3,
     time: &T,
 ) -> (Vector3, Vector3) {
-    let omega: Vector3 = numeris::vector![0.0, 0.0, crate::consts::OMEGA_EARTH];
-    let vel_swept = vel_itrf + omega.cross(pos_itrf);
-
-    let q = qitrf2gcrf_approx(time);
-    (q * *pos_itrf, q * vel_swept)
+    dispatch::earth_transform(time, true, true).apply(*pos_itrf, *vel_itrf)
 }
 
 /// Transform a satellite state (position and velocity) from GCRF
@@ -848,27 +825,7 @@ pub fn gcrf_to_itrf_state<T: TimeLike>(
     vel_gcrf: &Vector3,
     time: &T,
 ) -> (Vector3, Vector3) {
-    let eop = crate::earth_orientation_params::get_or_zero(time);
-
-    // GCRF → CIRS → TIRS (inverse of the forward chain above).
-    let q_gcrf_to_tirs =
-        (qcirs2gcrs_dxdy(time, Some((eop[4], eop[5]))) * qtirs2cirs(time)).conjugate();
-
-    // Rotate state into TIRS.
-    let pos_tirs = q_gcrf_to_tirs * *pos_gcrf;
-    let vel_tirs_swept = q_gcrf_to_tirs * *vel_gcrf;
-
-    // Remove the Earth-rotation sweep term in TIRS (same frame where we
-    // added it in the forward transform).
-    let omega_tirs: Vector3 = numeris::vector![0.0, 0.0, crate::consts::OMEGA_EARTH];
-    let vel_tirs = vel_tirs_swept - omega_tirs.cross(&pos_tirs);
-
-    let q_tirs_to_itrf = qitrf2tirs_with_eop(&eop, time).conjugate();
-
-    let pos_itrf = q_tirs_to_itrf * pos_tirs;
-    let vel_itrf = q_tirs_to_itrf * vel_tirs;
-
-    (pos_itrf, vel_itrf)
+    dispatch::earth_transform(time, false, false).apply(*pos_gcrf, *vel_gcrf)
 }
 
 /// Approximate version of [`gcrf_to_itrf_state`] using the approximate
@@ -880,14 +837,7 @@ pub fn gcrf_to_itrf_state_approx<T: TimeLike>(
     vel_gcrf: &Vector3,
     time: &T,
 ) -> (Vector3, Vector3) {
-    let q = qgcrf2itrf_approx(time);
-    let pos_itrf = q * *pos_gcrf;
-    let vel_swept = q * *vel_gcrf;
-
-    let omega: Vector3 = numeris::vector![0.0, 0.0, crate::consts::OMEGA_EARTH];
-    let vel_itrf = vel_swept - omega.cross(&pos_itrf);
-
-    (pos_itrf, vel_itrf)
+    dispatch::earth_transform(time, false, true).apply(*pos_gcrf, *vel_gcrf)
 }
 
 /// Unified rotation builder: return the DCM that transforms a 3-vector
