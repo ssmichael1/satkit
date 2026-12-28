@@ -2,6 +2,12 @@
 
 Only recent releases are listed. Older entries are in this file's git history (`git show vX.Y.Z:CHANGELOG.md`) and on the [GitHub Releases](https://github.com/ssmichael1/satkit/releases) page.
 
+## Unreleased
+
+### CI
+
+- Rust tests share compiled binaries across adapter and offline checks, and documentation builds run only for changes to site inputs and tooling ([#320](https://github.com/ssmichael1/satkit/pull/320))
+
 ## 0.26.0 - 2026-12-27
 
 See the [0.26.0 migration notes](https://satkit.dev/migration/#0260) for changes to Numeris, nalgebra, Rust gravity tables, numerical reproducibility, invalid instants and time formatting.

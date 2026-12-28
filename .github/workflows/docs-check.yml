@@ -15,9 +15,13 @@ on:
       - reopened
     paths:
       - "docs/**"
-      - "**/*.md"
+      - "README.md"
+      # MkDocs embeds Rust examples and reads the package version.
+      - "examples/**/*.rs"
+      - "pyproject.toml"
       - "mkdocs.yml"
-      - "python/satkit/*.pyi"
+      - "python/satkit/**/*.py"
+      - "python/satkit/**/*.pyi"
       - "tools/griffe_overloads.py"
       - "tools/docs_version.py"
       - ".github/workflows/docs-check.yml"
