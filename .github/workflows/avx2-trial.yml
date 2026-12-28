@@ -10,6 +10,7 @@ jobs:
     timeout-minutes: 20
     env:
       SATKIT_OFFLINE: "1"
+      SATKIT_DATA: astro-data
     steps:
       - uses: actions/checkout@v7
         with:
@@ -21,9 +22,12 @@ jobs:
           grep -qw avx2 /proc/cpuinfo
           grep -qw fma /proc/cpuinfo
           rustc -Vv
+      - uses: ./.github/actions/satkit-data
+        with:
+          testvecs: "false"
       - name: Build then time all three implementations on one logical CPU
         run: |
-          args=(--locked --release --no-default-features --lib benchmark_ordered_avx2)
+          args=(--locked --release --no-default-features --lib benchmark_avx2_propagation)
           cargo test "${args[@]}" --no-run
           cpu=$(awk '/Cpus_allowed_list/{print $2}' /proc/self/status | cut -d, -f1 | cut -d- -f1)
           taskset -c "$cpu" cargo test "${args[@]}" -- --ignored --nocapture --test-threads=1

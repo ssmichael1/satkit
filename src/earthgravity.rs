@@ -7,6 +7,9 @@ mod tests;
 #[cfg(target_arch = "x86_64")]
 mod x86_64;
 
+#[cfg(all(test, target_arch = "x86_64"))]
+mod propagation_trial;
+
 use crate::utils::{datadir, diag, download_if_not_exist};
 use std::num::{ParseFloatError, ParseIntError};
 use thiserror::Error;
@@ -552,6 +555,20 @@ impl Gravity {
                 && std::arch::is_x86_feature_detected!("fma")
             {
                 if degree > SMALL_MAX_DEG && max_order >= 6 {
+                    #[cfg(test)]
+                    // SAFETY: both target features checked above.
+                    unsafe {
+                        match propagation_trial::KERNEL.get() {
+                            propagation_trial::Kernel::Ordered => {
+                                return self.accel_avx2_fma::<true>(pos, degree, max_order)
+                            }
+                            propagation_trial::Kernel::Portable => {
+                                return self.accel_scalar_avx2_fma(pos, degree, max_order)
+                            }
+                            propagation_trial::Kernel::Current => {}
+                        }
+                    }
+
                     // SAFETY: both `avx2` and `fma` were detected on this CPU.
                     return unsafe { self.accel_avx2_fma::<false>(pos, degree, max_order) };
                 }
@@ -587,6 +604,22 @@ impl Gravity {
                 && std::arch::is_x86_feature_detected!("fma")
             {
                 if degree > SMALL_MAX_DEG && max_order >= 6 {
+                    #[cfg(test)]
+                    // SAFETY: both target features checked above.
+                    unsafe {
+                        match propagation_trial::KERNEL.get() {
+                            propagation_trial::Kernel::Ordered => {
+                                return self
+                                    .accel_and_partials_avx2_fma::<true>(pos, degree, max_order)
+                            }
+                            propagation_trial::Kernel::Portable => {
+                                return self
+                                    .accel_and_partials_scalar_avx2_fma(pos, degree, max_order)
+                            }
+                            propagation_trial::Kernel::Current => {}
+                        }
+                    }
+
                     // SAFETY: both `avx2` and `fma` were detected on this CPU.
                     return unsafe {
                         self.accel_and_partials_avx2_fma::<false>(pos, degree, max_order)
