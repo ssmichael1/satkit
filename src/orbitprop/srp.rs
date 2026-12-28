@@ -126,7 +126,7 @@
 //!   for GNSS orbit determination", J. Geodesy 89, 775–791.
 
 use crate::consts;
-use crate::mathtypes::Vector3;
+use crate::mathtypes::{unit_or_nan, Vector3};
 use serde::{Deserialize, Serialize};
 
 /// ECOM solar-radiation-pressure coefficients, all in m/s².
@@ -322,16 +322,16 @@ pub fn dyb_basis(
     vel_gcrf: &Vector3,
     sun_gcrf: &Vector3,
 ) -> (Vector3, Vector3, Vector3) {
-    let e_d = (*sun_gcrf - *pos_gcrf).normalize();
-    let r_hat = pos_gcrf.normalize();
+    let e_d = unit_or_nan(&(*sun_gcrf - *pos_gcrf));
+    let r_hat = unit_or_nan(pos_gcrf);
     let c = e_d.cross(&r_hat);
     // |ê_D × r̂| = sin(angle between Sun and radial); below ~1e-6 rad the
     // direction is numerically meaningless, so use the along-track limit.
     let e_y = if c.norm_squared() < 1e-12 {
-        let h_hat = pos_gcrf.cross(vel_gcrf).normalize();
-        h_hat.cross(&r_hat).normalize()
+        let h_hat = unit_or_nan(&pos_gcrf.cross(vel_gcrf));
+        unit_or_nan(&h_hat.cross(&r_hat))
     } else {
-        c.normalize()
+        unit_or_nan(&c)
     };
     let e_b = e_d.cross(&e_y);
     (e_d, e_y, e_b)
@@ -355,7 +355,7 @@ pub fn orbit_angle(
     sun_gcrf: &Vector3,
     sun_relative: bool,
 ) -> f64 {
-    let h_hat = pos_gcrf.cross(vel_gcrf).normalize();
+    let h_hat = unit_or_nan(&pos_gcrf.cross(vel_gcrf));
     let reference: Vector3 = if sun_relative {
         *sun_gcrf
     } else {
@@ -368,7 +368,7 @@ pub fn orbit_angle(
         }
     };
     let in_plane = reference - h_hat * reference.dot(&h_hat);
-    let r_hat = pos_gcrf.normalize();
+    let r_hat = unit_or_nan(pos_gcrf);
     h_hat
         .dot(&in_plane.cross(&r_hat))
         .atan2(in_plane.dot(&r_hat))
@@ -428,6 +428,13 @@ mod tests {
         let vel: Vector3 = numeris::vector![-2.5e3, 1.5e3, 1.0e3];
         let sun: Vector3 = numeris::vector![0.6 * AU, 0.7 * AU, 0.3 * AU];
         (pos, vel, sun)
+    }
+
+    #[test]
+    fn undefined_sun_direction_remains_nan() {
+        let (pos, vel, _) = sample_geometry();
+        let (d, _, _) = dyb_basis(&pos, &vel, &pos);
+        assert!(d.as_slice().iter().all(|x| x.is_nan()));
     }
 
     #[test]

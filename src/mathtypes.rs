@@ -15,3 +15,8 @@ pub type Matrix3 = Matrix<3, 3>;
 pub type Matrix6 = Matrix<6, 6>;
 pub type Matrix67 = Matrix<6, 7>;
 pub type DMatrix<T> = numeris::DynMatrix<T>;
+
+/// Keep undefined orbital axes as NaNs. Numeris 0.8 panics on zero.normalize().
+pub(crate) fn unit_or_nan(v: &Vector3) -> Vector3 {
+    *v * v.norm().recip()
+}

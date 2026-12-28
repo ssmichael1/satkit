@@ -96,12 +96,12 @@
 //!
 //! SatKit uses the [`numeris`](https://crates.io/crates/numeris) crate for all linear algebra
 //! (vectors, matrices, quaternions, ODE solvers). Types are re-exported via [`mathtypes`].
-//! If you need nalgebra types for interoperability with other crates, enable the `nalgebra`
-//! feature for `From`/`Into` conversions between the vector and matrix types and
-//! nalgebra's (nalgebra 0.33 to 0.35, the versions `numeris` converts to):
+//! Use `nalgebra-033`, `nalgebra-034` or `nalgebra-035` to match nalgebra 0.33, 0.34
+//! or 0.35. The `nalgebra` alias selects 0.35. Convert vectors, matrices and raw
+//! quaternions with `From` or `Into`. Use `TryFrom` to create a unit quaternion.
 //!
 //! ```toml
-//! satkit = { version = "0.25", features = ["nalgebra"] }
+//! satkit = { version = "0.26", features = ["nalgebra"] }
 //! nalgebra = "0.35"
 //! ```
 //!
@@ -110,7 +110,7 @@
 //! glam and cgmath all convert to as well, whatever their version:
 //!
 //! ```toml
-//! satkit = { version = "0.25", features = ["mint"] }
+//! satkit = { version = "0.26", features = ["mint"] }
 //! mint = "0.5"
 //! ```
 //!
@@ -125,9 +125,8 @@
 //!   Activate with Cargo feature `chrono`.
 //! - **jiff**: Enables interoperability with `jiff::Timestamp` and `jiff::ZonedDateTime` by implementing the `TimeLike` trait.
 //!   Activate with Cargo feature `jiff`.
-//! - **nalgebra**: Enables `From` / `Into` conversions between the [`mathtypes`] vectors and matrices
-//!   and nalgebra's `SMatrix` / `SVector` (and `DMatrix`), by turning on the `nalgebra` feature of `numeris`.
-//!   Activate with Cargo feature `nalgebra`.
+//! - **nalgebra**, **nalgebra-035**: Convert [`mathtypes`] to and from nalgebra 0.35.
+//! - **nalgebra-033**, **nalgebra-034**: Enable conversions for 0.33 and 0.34 respectively.
 //! - **mint**: Enables `From` / `Into` conversions between the [`mathtypes`] vectors, matrices (up to 4x4)
 //!   and quaternions and the `mint` exchange types, by turning on the `mint` feature of `numeris`.
 //!   Activate with Cargo feature `mint`.

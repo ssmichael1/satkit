@@ -1,10 +1,11 @@
-# Migrating to 0.24 and 0.25
+# Migrating to 0.24, 0.25 and 0.26
 
 0.24 fixes a set of long-standing defects, and some of the fixes change
 results, exception types or return shapes. This page lists what to check when
 you upgrade from 0.23. Each item says what changed and what to do; items
-marked 0.24.1, 0.24.2 or 0.24.3 changed in that point release. What 0.25
-changes on top of 0.24 is in its own section, [0.25](#025), at the end. The
+marked 0.24.1, 0.24.2 or 0.24.3 changed in that point release. See
+[0.25](#025) for changes since 0.24 and [0.26.0](#0260) for
+changes to Rust math types, gravity calculations and time handling. The
 [CHANGELOG](https://github.com/ssmichael1/satkit/blob/main/CHANGELOG.md) links
 each change to its pull request, where the details are.
 
@@ -580,7 +581,20 @@ Three of the changes above reach the Rust API, and one more is Rust-only:
   time, and the AVX-512 intrinsics they use were stabilized in 1.89. The
   published wheels are unaffected.
 
-## After 0.25
+<a id="after-025"></a>
+
+## 0.26.0
+
+- **Rust math types.** If you pass Numeris vectors, matrices or quaternions
+  to SatKit, update your direct `numeris` dependency to `"0.8"` or use
+  the aliases in `satkit::mathtypes`. Rust treats the 0.7 and 0.8 types
+  as distinct. If you call `.normalize()` directly, check for a zero vector
+  first. Numeris 0.8 panics on zero vectors. SatKit continues to return
+  NaNs for undefined orbital axes.
+- **nalgebra conversions.** The `nalgebra` feature now selects 0.35
+  (also available as `nalgebra-035`). If your project uses 0.33 or 0.34,
+  replace `nalgebra` in SatKit's feature list with `nalgebra-033` or
+  `nalgebra-034`, respectively. You can enable multiple versions together.
 
 - **Rust gravity tables.** Replace reads of `Gravity::coeffs` with
   `model.coefficient(n, m)`. It returns `Some((c, s))` for the unnormalized
