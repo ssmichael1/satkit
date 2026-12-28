@@ -8,11 +8,23 @@ hide:
 
 **Satellite astrodynamics for Rust and Python** · [Version @SATKIT_VERSION@](migration.md)
 
-SatKit is an orbital mechanics library for tracking satellites and planning missions. Its Rust crate and NumPy-compatible Python bindings share the same models for orbit propagation, time conversion and coordinate transformations.
+SatKit combines a **high-precision numerical orbit propagator** with **coordinate transformations** for satellite tracking and mission design. The Rust crate and NumPy-compatible Python bindings use the same models.
 
-Start with a two-line element set (TLE) or an orbital mean-element message (OMM) and use SGP4 to predict a satellite’s position and velocity. Convert those predictions into a ground track, or calculate when the satellite will rise above the horizon at a ground station.
+<div class="grid cards featured" markdown>
 
-For mission analysis, start with a position and velocity and integrate the orbit under gravity, atmospheric drag and solar radiation pressure. You can model thruster burns, compare trajectories and track how uncertainty grows over time.
+-   **[:material-orbit: Numerical orbit propagation](guide/forces.md)**
+
+    Start with a position and velocity. Choose an [integrator](guide/integrators.md) and model Earth’s gravity, the Sun and Moon, atmospheric drag and solar radiation pressure. Add maneuvers or custom forces and propagate the orbit and its covariance.
+
+    [Compare a GPS orbit with precise ephemerides →](tutorials/gps-example.py)
+
+-   **[:material-axis-arrow: Coordinate transforms](tutorials/coordinate-frames.py)**
+
+    Convert position and velocity between inertial GCRF, Earth-fixed ITRF and SGP4’s TEME frame. SatKit uses the IERS 2010 conventions and Earth orientation data to account for precession, nutation, Earth rotation and polar motion.
+
+    [Convert an orbit into a ground track →](getting-started/quickstart.md#3-sgp4-and-a-ground-track)
+
+</div>
 
 [Python quick start](getting-started/quickstart.md){ .md-button .md-button--primary }
 [Rust quick start](getting-started/rust.md){ .md-button }
@@ -26,13 +38,13 @@ For mission analysis, start with a position and velocity and integrate the orbit
 
 <div class="grid cards" markdown>
 
--   **[:material-orbit: Propagate an orbit](tutorials/sgp4-vs-numerical-propagation.py)**
+-   **[:material-satellite-variant: Compare SGP4 and numerical propagation](tutorials/sgp4-vs-numerical-propagation.py)**
 
-    Compare SGP4 with numerical integration from the same initial state.
+    Start with a two-line element set (TLE) and see how two predictions diverge over three days.
 
--   **[:material-axis-arrow: Transform coordinates](tutorials/coordinate-frames.py)**
+-   **[:material-vector-curve: Design a transfer](tutorials/lambert-targeting.py)**
 
-    Convert inertial positions to Earth-fixed and local coordinates.
+    Solve Lambert’s problem to find the burns needed to reach a target at a given time.
 
 -   **[:material-antenna: Predict ground contacts](tutorials/satellite-ground-contacts.py)**
 

@@ -179,3 +179,20 @@
     border-color: #22d3ee;
     color: #0f1a33;
 }
+
+/* Give the two main capabilities equal space and align their example links. */
+.md-typeset .grid.cards.featured {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 0.8rem;
+}
+.md-typeset .grid.cards.featured > ul > li {
+    display: flex;
+    flex-direction: column;
+    border-top: 0.15rem solid var(--md-accent-fg-color);
+}
+.md-typeset .featured > ul > li > p:first-child {
+    font-size: 0.95rem;
+}
+.md-typeset .featured > ul > li > p:last-child {
+    margin-top: auto;
+}
