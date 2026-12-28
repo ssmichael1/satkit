@@ -582,6 +582,23 @@ Three of the changes above reach the Rust API, and one more is Rust-only:
 
 ## After 0.25
 
+- **Rust gravity tables.** Replace reads of `Gravity::coeffs` with
+  `model.coefficient(n, m)`. It returns `Some((c, s))` for the unnormalized
+  cosine and sine coefficients at degree `n` and order `m`. Missing terms
+  within the stored triangle are zero, as is the sine term for order zero.
+  The result is `None` if `m > n` or `n` exceeds the stored degree limit.
+  The `divisor_table` and `divisor_table2` fields have been removed.
+  If you built a `Gravity` with a struct literal or edited its coefficients,
+  supply the coefficients in ICGEM format and load them with
+  `Gravity::parse`, `Gravity::from_bytes` or `Gravity::from_path`.
+  The Python API is unchanged.
+- **Numerical comparisons in Rust and Python.** The AVX2/FMA gravity kernel
+  on x86-64 adds terms in a different order. Small rounding differences
+  can change the steps an adaptive integrator takes. If you compare
+  propagated orbits across builds or CPUs, check position and velocity
+  errors against your application's tolerances. For long predictions,
+  repeat the propagation with tighter integration tolerances to check
+  convergence ([#316](https://github.com/ssmichael1/satkit/pull/316)).
 - **Rust: a NaN time is `Instant::INVALID`, not an epoch.**
   `Instant::from_unixtime`, the MJD and JD constructors,
   `from_gps_week_and_second` and `add_utc_days` return `Instant::INVALID` for
