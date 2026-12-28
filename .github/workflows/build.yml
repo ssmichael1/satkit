@@ -20,6 +20,7 @@ on:
       - "**/*.md"
       - "LICENSE*"
       - "recipes/**"
+      - ".github/actions/build-docs/**"
       - ".github/workflows/docs.yml"
       - ".github/workflows/docs-check.yml"
       - "tools/docs_version.py"
@@ -38,6 +39,7 @@ on:
       - "**/*.md"
       - "LICENSE*"
       - "recipes/**"
+      - ".github/actions/build-docs/**"
       - ".github/workflows/docs.yml"
       - ".github/workflows/docs-check.yml"
       - "tools/docs_version.py"
@@ -278,7 +280,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           # The extension is built against this leg's Python. Shared by
-          # name so docs-check.yml can restore the Linux 3.13 cache.
+          # name so both docs workflows can restore the Linux 3.13 cache.
           # Keep the Windows CI profile separate from older thin-LTO builds.
           shared-key: python-${{ matrix.python }}${{ runner.os == 'Windows' && '-cgu16' || '' }}
           save-if: ${{ github.ref == 'refs/heads/main' }}

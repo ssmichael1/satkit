@@ -24,6 +24,8 @@ on:
       - "python/satkit/**/*.pyi"
       - "tools/griffe_overloads.py"
       - "tools/docs_version.py"
+      - ".github/actions/build-docs/**"
+      - ".github/workflows/docs.yml"
       - ".github/workflows/docs-check.yml"
   workflow_dispatch:
 
@@ -41,76 +43,8 @@ jobs:
     # A normal run takes about four minutes
     timeout-minutes: 20
 
-    env:
-      SATKIT_DATA: ${{ github.workspace }}/astro-data
-      SATKIT_QUIET: "1"
-      HYPOTHESIS_PROFILE: ci
-
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Cargo Cache
-        uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/build-docs
         with:
-          # The cache Build's Linux 3.13 python leg saves on main (same
-          # extension build); nothing is saved from here.
-          shared-key: python-3.13
-          save-if: false
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: docs/requirements.txt
-
-      - name: Satkit data
-        uses: ./.github/actions/satkit-data
-        with:
-          testvecs: "false"
-
-      # As in docs.yml: the notebooks render "now", so the EOP table must
-      # cover today (the request is skipped inside a week of the last one).
-      - name: Refresh EOP and space weather (if the cached copy is over a week old)
-        run: |
-          pip install requests
-          python python/test/download_data.py astro-data --refresh-only --max-age-hours 168
-
-      # No system GEOS / PROJ: cartopy, shapely and pyproj install as
-      # self-contained manylinux wheels, so nothing here depends on apt (whose
-      # mirrors, when unreachable, hung this job for half an hour).
-
-      - name: Install satkit and docs dependencies
-        run: |
-          pip install -e ".[test]"
-          pip install -r docs/requirements.txt
-
-      - name: Run the documentation examples
-        run: pytest python/test/test_doc_examples.py
-
-      - name: Generate static plots
-        run: python docs/examples/gen_plots.py
-
-      # The GPS Example notebook downloads two ESA SP3 orbit files next to
-      # itself when they are missing; keep them between runs so that the build
-      # does not depend on that server each time.
-      - name: Cache the GPS Example orbit files
-        uses: actions/cache@v6
-        with:
-          path: docs/tutorials/ESA0OPSFIN_*.SP3
-          key: gps-example-sp3-v1
-
-      # Likewise the ECOM tutorial: a month of IGS final orbits (about 30
-      # daily files) from the BKG server, kept in docs/tutorials/sp3-cache.
-      - name: Cache the ECOM tutorial orbit files
-        uses: actions/cache@v6
-        with:
-          path: docs/tutorials/sp3-cache
-          key: ecom-tutorial-sp3-v1
-
-      # mkdocs.yml sets allow_errors: false, so a raising notebook fails the
-      # build, and --strict fails it on any warning (a broken link, a stub
-      # docstring griffe cannot parse).
-      - name: Build docs
-        run: mkdocs build --strict
+          check-examples: "true"
