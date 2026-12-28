@@ -508,6 +508,54 @@ impl PyInstant {
         self.0.as_iso8601()
     }
 
+    /// Return num evenly spaced satkit times as a NumPy object array.
+    /// Spacing is in elapsed time, rounded to the nearest microsecond.
+    /// Include stop unless endpoint=False. A single sample is always start.
+    #[staticmethod]
+    #[pyo3(signature=(start, stop, num=50, *, endpoint=true))]
+    fn linspace(
+        py: Python,
+        start: TimeArg,
+        stop: TimeArg,
+        num: i64,
+        endpoint: bool,
+    ) -> PyResult<Py<PyAny>> {
+        let n = usize::try_from(num)
+            .map_err(|_| pyo3::exceptions::PyValueError::new_err("num must be nonnegative"))?;
+        let intervals = i128::from(num - i64::from(endpoint)).max(1);
+        let span = i128::from(stop.0.raw) - i128::from(start.0.raw);
+        // Compute each offset independently, so fractional steps never accumulate drift.
+        time_grid(py, start.0, n, |i| {
+            span.signum() * ((span.abs() * i + intervals / 2) / intervals)
+        })
+    }
+
+    /// Return a half-open NumPy object array of satkit times from start toward stop.
+    /// Step is a duration, timedelta or elapsed seconds. Negative steps run
+    /// backward. A step that rounds to zero microseconds raises ValueError.
+    #[staticmethod]
+    fn arange(
+        py: Python,
+        start: TimeArg,
+        stop: TimeArg,
+        step: &Bound<'_, PyAny>,
+    ) -> PyResult<Py<PyAny>> {
+        let step = crate::pypropagate::duration_like(step, "step")?.ok_or_else(|| {
+            pyo3::exceptions::PyTypeError::new_err("step must be a duration, timedelta or seconds")
+        })?;
+        let stride = i128::from(step.as_microseconds());
+        if stride == 0 {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "step must be nonzero",
+            ));
+        }
+        let span = (i128::from(stop.0.raw) - i128::from(start.0.raw)) * stride.signum();
+        let n = (span.max(0) + stride.abs() - 1) / stride.abs();
+        let n = usize::try_from(n)
+            .map_err(|_| pyo3::exceptions::PyOverflowError::new_err("too many times"))?;
+        time_grid(py, start.0, n, |i| i * stride)
+    }
+
     /// Return current time
     ///
     /// Returns:
@@ -1386,6 +1434,24 @@ impl<'a, 'py> FromPyObject<'a, 'py> for TimeArg {
             obj.get_type()
         )))
     }
+}
+
+// Offsets are bounded by the distance between two representable Instants.
+fn time_grid(
+    py: Python,
+    start: Instant,
+    n: usize,
+    offset: impl Fn(i128) -> i128,
+) -> PyResult<Py<PyAny>> {
+    let mut times = Vec::new();
+    times
+        .try_reserve_exact(n)
+        .map_err(|_| pyo3::exceptions::PyMemoryError::new_err("time array too large"))?;
+    for i in 0..n {
+        let raw = i128::from(start.raw) + offset(i as i128);
+        times.push(PyInstant(Instant::new(raw as i64)).into_py_any(py)?);
+    }
+    np::PyArray1::from_vec(py, times).into_py_any(py)
 }
 
 /// How a `datetime64` count converts to UTC microseconds since 1970

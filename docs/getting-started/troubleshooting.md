@@ -451,9 +451,7 @@ Python 3.12).
 
 `sk.sgp4()` returns **metres** and **metres/second** — like every other
 position in satkit, not the kilometres of most SGP4 libraries — in the
-**TEME** frame. Rotate before comparing with anything in GCRF or ITRF, and
-before using an SGP4 state as the initial state of `propagate` (which works
-in GCRF):
+**TEME** frame by default. Request GCRF to initialize the numerical propagator.
 
 ```python
 import numpy as np
@@ -462,14 +460,11 @@ tle = sk.TLE.from_lines([
     "1 25544U 98067A   24001.50000000  .00016717  00000-0  30306-3 0  9999",
     "2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.49815367432041",
 ])[0]
-p_teme, v_teme = sk.sgp4(tle, tle.epoch)
-q = sk.frametransform.qteme2gcrf(tle.epoch)
-state_gcrf = np.concatenate([q * p_teme, q * v_teme])
-res = sk.propagate(state_gcrf, tle.epoch, duration_days=1.0)
+state_gcrf = sk.sgp4(tle, tle.epoch, frame=sk.frame.GCRF)
+res = sk.propagate(state_gcrf, tle.epoch, duration=sk.duration(days=1))
 ```
 
-`sk.frametransform.rotation(from_frame=sk.frame.TEME, to_frame=sk.frame.ITRF, time=t)`
-gives the rotation to the Earth-fixed frame. Remember that a TLE holds SGP4
+Use `frame=sk.frame.ITRF` for Earth-fixed positions and velocities. Remember that a TLE holds SGP4
 *mean* elements, which are not osculating Keplerian elements. See
 [TLEs, SGP4 & OMMs](../guide/tle.md).
 

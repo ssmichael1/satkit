@@ -30,7 +30,7 @@ See the [Time Systems](../tutorials/time-systems.py) tutorial and the [`time` re
 
 ## Frames
 
-- `sgp4()` returns states in **TEME**. Rotate them before comparing with anything in GCRF or ITRF.
+- `sgp4()` returns states in **TEME** by default. Use `frame=sk.frame.GCRF` for numerical propagation or `frame=sk.frame.ITRF` for a ground track.
 - `propagate()` and `satstate` work in **GCRF**, the default inertial frame.
 - `itrfcoord` is a position in the Earth-fixed **ITRF**. Its latitude is geodetic and its altitude is the height above the WGS-84 ellipsoid.
 - `ITRF` means whichever ITRF realization (ITRF2014, ITRF2020, …) your inputs are in. satkit applies no transformation between realizations and does not model plate motion; the realizations differ by a few centimeters at most. See [Coordinate Frames](../tutorials/coordinate-frames.py).

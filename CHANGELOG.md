@@ -4,6 +4,10 @@ Only recent releases are listed. Older entries are in this file's git history (`
 
 ## Unreleased
 
+### Added
+
+- Python: build elapsed-time grids with `time.arange` and `time.linspace`, transform batches with `frametransform.transform_state`, request an output `frame` from `sgp4`, create a `satstate` from a TLE and convert it to and from Cartesian vectors or Keplerian elements, and pass a `(pos, vel)` tuple to `propagate` ([#325](https://github.com/ssmichael1/satkit/pull/325))
+
 ### CI
 
 - Rust tests share compiled binaries across adapter and offline checks, and documentation builds run only for changes to site inputs and tooling ([#320](https://github.com/ssmichael1/satkit/pull/320))

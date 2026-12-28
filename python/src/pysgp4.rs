@@ -1,6 +1,8 @@
+use crate::pyframes::PyFrame;
 use pyo3::prelude::*;
 use pyo3::types::{PyDateTime, PyDict, PyList, PyString};
 use pyo3::IntoPyObjectExt;
+use satkit::Frame;
 
 use crate::pyinstant::ToTimeVec;
 use crate::pyomm::omm_from_pydict;
@@ -295,11 +297,24 @@ fn flatten(res: std::result::Result<psgp4::SGP4State, psgp4::Error>, ntimes: usi
 /// `edims` that of the error array.
 fn pack_sgp4_result(
     py: Python,
-    flat: Flat,
+    mut flat: Flat,
+    times: &[satkit::Instant],
+    frame: Frame,
     errflag: bool,
     dims: Vec<usize>,
     edims: Vec<usize>,
 ) -> Result<Py<PyAny>> {
+    if frame != Frame::TEME {
+        py.detach(|| {
+            crate::pyframetransform::transform_rows(
+                Frame::TEME,
+                frame,
+                times,
+                &mut flat.0,
+                &mut flat.1,
+            )
+        })?;
+    }
     let (pos, vel, codes) = flat;
     // ndarray is row-major while numeris/numpy are column-major, so the
     // column-major 3×N blocks read as (N, 3) rows.
@@ -358,6 +373,7 @@ fn sgp4_one(
     time: &Bound<'_, PyAny>,
     gravconst: psgp4::GravConst,
     opsmode: psgp4::OpsMode,
+    frame: Frame,
     errflag: bool,
 ) -> Result<Py<PyAny>> {
     let crate::pyinstant::TimeInput {
@@ -374,7 +390,7 @@ fn sgp4_one(
     // including N = 1. The error array is (N,) either way.
     let n = tmvec.len();
     let dims = if time_scalar { vec![3] } else { vec![n, 3] };
-    pack_sgp4_result(py, flatten(res, n), errflag, dims, vec![n])
+    pack_sgp4_result(py, flatten(res, n), &tmvec, frame, errflag, dims, vec![n])
 }
 
 crate::arg_extractor!(pub(crate) gravconst_arg: GravConst, |e| {
@@ -393,7 +409,7 @@ crate::arg_extractor!(pub(crate) opsmode_arg: OpsMode, |e| {
 /// Note:
 ///     Run Simplified General Perturbations (SGP)-4 propagator on Two-Line Element Set to
 ///     output satellite position and velocity at given time
-///     in the "TEME" coordinate system
+///     in the requested frame (default TEME)
 ///
 /// Note:
 ///     A detailed description is in Vallado, Crawford, Hujsak and Kelso,
@@ -413,11 +429,14 @@ crate::arg_extractor!(pub(crate) opsmode_arg: OpsMode, |e| {
 /// Keyword Args:
 ///     gravconst (satkit.sgp4_gravconst): gravity constant to use.  Default is sgp4_gravconst.wgs72
 ///     opsmode (satkit.sgp4_opsmode): sgp4_opsmode.afspc (Air Force Space Command) or sgp4_opsmode.improved.  Default is sgp4_opsmode.afspc
+///     frame (satkit.frame): Output frame, default TEME. Uses transform_state
+///         for Earth frames including GCRF and ITRF, with the velocity correction.
+///         Orbit-dependent frames raise ValueError.
 ///     errflag (bool): whether or not to output error conditions for each TLE and time output.  Default is False
 ///
 /// Returns:
 ///     tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: position and velocity in
-///     **meters** and **meters/second**, respectively, in the TEME frame at each of the
+///     **meters** and **meters/second**, respectively, in the requested frame at each of the
 ///     "Ntime" input times and each of the "Ntle" tles. Shape is (3,) for a single TLE and
 ///     single time, (Ntime, 3) for a single TLE and multiple times, (Ntle, 3) for a list of
 ///     TLEs and a single time, and (Ntle, Ntime, 3) for a list of TLEs and multiple times.
@@ -521,15 +540,26 @@ crate::arg_extractor!(pub(crate) opsmode_arg: OpsMode, |e| {
 /// >>> print(coord)
 /// ITRFCoord(lat:  -0.0362 deg, lon:  62.0172 deg, hae: 35799.52 km)
 #[pyfunction]
-#[pyo3(signature=(tle, time, *, gravconst=GravConst::wgs72, opsmode=OpsMode::afspc, errflag=false))]
+#[pyo3(signature=(tle, time, *, gravconst=GravConst::wgs72, opsmode=OpsMode::afspc, errflag=false, frame=PyFrame::TEME))]
 pub fn sgp4(
     tle: &Bound<'_, PyAny>,
     time: &Bound<'_, PyAny>,
     #[pyo3(from_py_with = gravconst_arg)] gravconst: GravConst,
     #[pyo3(from_py_with = opsmode_arg)] opsmode: OpsMode,
     errflag: bool,
+    frame: PyFrame,
 ) -> Result<Py<PyAny>> {
     let py = tle.py();
+    let frame = Frame::from(frame);
+    if crate::pyframetransform::is_orbit_frame(frame) {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "sgp4 requires a time-dependent Earth frame, not an orbital frame",
+        )
+        .into());
+    }
+    if frame != Frame::TEME {
+        satkit::frametransform::ierstable::preload()?;
+    }
     let gravconst: psgp4::GravConst = gravconst.into();
     let opsmode: psgp4::OpsMode = opsmode.into();
 
@@ -540,14 +570,14 @@ pub fn sgp4(
         // meanwhile; SGP4 runs on a clone.
         let snapshot = snapshot_tle(pytle)?;
         let mut rtle = snapshot.clone();
-        let out = sgp4_one(py, &mut rtle, time, gravconst, opsmode, errflag);
+        let out = sgp4_one(py, &mut rtle, time, gravconst, opsmode, frame, errflag);
         write_back_tle(pytle, &snapshot, rtle);
         out
     }
     // Handle input as dict
     else if let Ok(dict) = tle.cast::<PyDict>() {
         let mut omm = omm_from_pydict(dict)?;
-        sgp4_one(py, &mut omm, time, gravconst, opsmode, errflag)
+        sgp4_one(py, &mut omm, time, gravconst, opsmode, frame, errflag)
     } else if tle.is_instance_of::<PyList>() {
         let plist = tle.cast::<PyList>().unwrap();
         let crate::pyinstant::TimeInput {
@@ -645,7 +675,7 @@ pub fn sgp4(
         } else {
             (vec![ntles, ntimes, 3], vec![ntles, ntimes])
         };
-        pack_sgp4_result(py, flat, errflag, dims, edims)
+        pack_sgp4_result(py, flat, &tmarray, frame, errflag, dims, edims)
     } else {
         Err(pyo3::exceptions::PyTypeError::new_err(format!(
             "tle must be a TLE, an OMM dict or a list of them, not {}",

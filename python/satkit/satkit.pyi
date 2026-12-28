@@ -819,6 +819,7 @@ def sgp4(
     gravconst: sgp4_gravconst = sgp4_gravconst.wgs72,
     opsmode: sgp4_opsmode = sgp4_opsmode.afspc,
     errflag: typing.Literal[True],
+    frame: frame = frame.TEME,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.int32]]: ...
 @overload
 def sgp4(
@@ -828,6 +829,7 @@ def sgp4(
     gravconst: sgp4_gravconst = sgp4_gravconst.wgs72,
     opsmode: sgp4_opsmode = sgp4_opsmode.afspc,
     errflag: typing.Literal[False] = False,
+    frame: frame = frame.TEME,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: ...
 @overload
 def sgp4(
@@ -837,6 +839,7 @@ def sgp4(
     gravconst: sgp4_gravconst = sgp4_gravconst.wgs72,
     opsmode: sgp4_opsmode = sgp4_opsmode.afspc,
     errflag: bool,
+    frame: frame = frame.TEME,
 ) -> (
     tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]
     | tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.int32]]
@@ -845,7 +848,7 @@ def sgp4(
 
     Run Simplified General Perturbations (SGP)-4 propagator on Two-Line Element Set to
     output satellite position and velocity at given time
-    in the "TEME" coordinate system.
+    in the requested frame (default TEME).
 
     A detailed description is in Vallado, Crawford, Hujsak and Kelso,
     "Revisiting Spacetrack Report #3", AIAA 2006-6753 (AIAA/AAS Astrodynamics
@@ -864,13 +867,16 @@ def sgp4(
     Keyword Args:
         gravconst (satkit.sgp4_gravconst): gravity constant to use.  Default is sgp4_gravconst.wgs72
         opsmode (satkit.sgp4_opsmode): sgp4_opsmode.afspc (Air Force Space Command) or sgp4_opsmode.improved.  Default is sgp4_opsmode.afspc
+        frame (satkit.frame): Output frame, default TEME. Earth frames such as GCRF and
+            ITRF use transform_state, including the velocity correction. Orbit-dependent
+            frames raise ValueError.
         errflag (bool): whether or not to output error conditions for each TLE and time output.  Default is False
                         (this is likely rarely needed, but can be useful for debugging)
 
     Returns:
         tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: position and velocity
             in **meters** and **meters/second**, respectively,
-            in the TEME frame at each of the "Ntime" input times and each of the "Ntle" tles.
+            in the requested frame at each of the "Ntime" input times and each of the "Ntle" tles.
             Shape is (3,) for a single TLE and single time, (Ntime, 3) for a single TLE
             and multiple times, (Ntle, 3) for a list of TLEs and a single time, and
             (Ntle, Ntime, 3) for a list of TLEs and multiple times.
@@ -1793,6 +1799,28 @@ class time:
             print(satkit.time(datetime.datetime(2023, 3, 5, tzinfo=datetime.timezone.utc)))
             # 2023-03-05T00:00:00.000000Z
             ```
+        """
+        ...
+
+    @staticmethod
+    def linspace(
+        start: TimeScalar, stop: TimeScalar, num: int = 50, *, endpoint: bool = True
+    ) -> npt.NDArray[np.object_]:
+        """Return num evenly spaced satkit times in a NumPy object array.
+
+        Include stop unless endpoint=False. One sample gives start. Round each
+        elapsed offset to the nearest microsecond. Negative num raises ValueError.
+        """
+        ...
+
+    @staticmethod
+    def arange(
+        start: TimeScalar, stop: TimeScalar, step: duration | _TimeDelta | float
+    ) -> npt.NDArray[np.object_]:
+        """Return satkit times from start toward stop (excluded) in a NumPy object array.
+
+        Step is a duration, timedelta or elapsed seconds. Negative steps run
+        backward. A step that rounds to zero microseconds raises ValueError.
         """
         ...
 
@@ -4932,6 +4960,30 @@ class satstate:
         ...
 
     @staticmethod
+    def from_tle(tle: TLE, time: TimeScalar) -> satstate:
+        """Run SGP4 (WGS72, AFSPC) at time and convert TEME to GCRF.
+
+        Raises RuntimeError if propagation fails. No covariance or maneuvers.
+        """
+        ...
+
+    @staticmethod
+    def from_pv(time: TimeScalar, pos: npt.ArrayLike, vel: npt.ArrayLike) -> satstate:
+        """Create a state from GCRF position (m) and velocity (m/s) at time."""
+        ...
+
+    def to_pv(self) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+        """Return copies of the GCRF position (m) and velocity (m/s)."""
+        ...
+
+    def to_kepler(self) -> kepler:
+        """Return osculating GCRF elements using Earth's gravitational parameter.
+
+        Raises ValueError if the state cannot be represented as Keplerian elements.
+        """
+        ...
+
+    @staticmethod
     def from_kepler(time: TimeScalar, kepler: kepler) -> satstate:
         """Create a state from Keplerian elements
 
@@ -6715,7 +6767,7 @@ def lambert(
     ...
 
 def propagate(
-    state: npt.ArrayLike | None = None,
+    state: npt.ArrayLike | tuple[npt.ArrayLike, npt.ArrayLike] | None = None,
     begin: TimeScalar | None = None,
     end: TimeScalar | None = None,
     *,
@@ -6735,7 +6787,7 @@ def propagate(
     Runge-Kutta pairs, the RODAS4 Rosenbrock method, fixed-step Gauss-Jackson 8).
 
     Args:
-        state: 6-element array-like representing satellite GCRF position and velocity in meters and meters/second.
+        state: 6-element vector or (pos, vel) tuple representing satellite GCRF position and velocity in meters and meters/second.
             Required unless ``pos`` and ``vel`` are given
         begin: Time at which satellite is at input state. Required (``TypeError`` if omitted); its
             ``None`` default only lets ``state`` be omitted in favour of ``pos`` and ``vel``

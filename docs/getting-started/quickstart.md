@@ -13,7 +13,6 @@ Steps 1 and the SGP4 call in step 3 need no data files. The Earth-fixed rotation
 A `satkit.time` is an instant. Numbers are read as UTC unless a time scale is given, and a `satkit.duration` is the difference between two instants.
 
 ```python
-import numpy as np
 import satkit as sk
 
 t = sk.time(2024, 1, 1, 12, 0, 0)
@@ -42,7 +41,7 @@ More in the [Coordinate Frames](../tutorials/coordinate-frames.py) and [Geodetic
 
 ## 3. SGP4 and a ground track
 
-A two-line element set (TLE) is propagated with SGP4. The result is in **meters** and **meters per second**, in the **TEME** frame, so it is rotated to ITRF before it is read as latitude and longitude.
+A two-line element set (TLE) is propagated with SGP4. The result is in **meters** and **meters per second**, in **TEME** by default. Request **ITRF** to read latitude and longitude directly from the Earth-fixed positions.
 
 ```python
 tle = sk.TLE.from_lines([
@@ -52,14 +51,9 @@ tle = sk.TLE.from_lines([
 ], check_checksum=True)[0]
 
 # One orbit at one-minute steps
-times = [tle.epoch + sk.duration.from_minutes(m) for m in range(96)]
-pos, vel = sk.sgp4(tle, times)  # two (96, 3) arrays
-
-# One TEME -> ITRF rotation per time, then geodetic coordinates
-rotations = sk.frametransform.rotation(
-    from_frame=sk.frame.TEME, to_frame=sk.frame.ITRF, time=times
-)
-track = [sk.itrfcoord(q * p) for q, p in zip(rotations, pos)]
+times = sk.time.arange(tle.epoch, tle.epoch + sk.duration(minutes=96), sk.duration(minutes=1))
+pos, vel = sk.sgp4(tle, times, frame=sk.frame.ITRF)  # two (96, 3) arrays
+track = [sk.itrfcoord(p) for p in pos]
 
 print(track[0])
 # ITRFCoord(lat:  50.6802 deg, lon: 176.9218 deg, hae: 421.35 km)
@@ -72,13 +66,11 @@ print(track[0])
 `satkit.propagate` integrates a Cartesian state in the inertial **GCRF** frame under a force model. Here the first SGP4 state is rotated from TEME to GCRF and propagated for a day with an 8×8 gravity field, the Sun and Moon, drag and solar radiation pressure.
 
 ```python
-q = sk.frametransform.qteme2gcrf(tle.epoch)
-state0 = np.concatenate([q * pos[0], q * vel[0]])  # x, y, z (m), vx, vy, vz (m/s)
-
+initial = sk.satstate.from_tle(tle, tle.epoch)
 result = sk.propagate(
-    state0,
-    tle.epoch,
-    duration_days=1.0,
+    initial.to_pv(),
+    initial.time,
+    duration=sk.duration(days=1),
     propsettings=sk.propsettings(gravity_degree=8, gravity_order=8),
     # Drag and radiation pressure are applied only when these are given (m^2/kg)
     satproperties=sk.satproperties(cdaoverm=0.01, craoverm=0.01),

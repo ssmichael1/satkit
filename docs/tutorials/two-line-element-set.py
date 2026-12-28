@@ -100,12 +100,10 @@ import cartopy.feature as cfeature
 thetime = iss.epoch
 
 # plot for 5 orbits.  The mean motion in the TLE is number of orbits in a day
-timearr = np.array([thetime + sk.duration(days=x) for x in np.linspace(0, 5/iss.mean_motion, 1000)])
+timearr = sk.time.linspace(thetime, thetime + sk.duration(days=5 / iss.mean_motion), 1000)
 
-# Get position in the TEME frame
-pTEME, _vTEME = sk.sgp4(iss, timearr)
-qarr = sk.frametransform.rotation(sk.frame.TEME, sk.frame.ITRF, timearr)
-pITRF = np.array([q * p for q, p in zip(qarr, pTEME)])
+# Request Earth-fixed coordinates directly for the whole track.
+pITRF, _ = sk.sgp4(iss, timearr, frame=sk.frame.ITRF)
 coord = [sk.itrfcoord(p) for p in pITRF]
 lat, lon, alt = zip(*[(c.latitude_deg, c.longitude_deg, c.altitude) for c in coord])
 

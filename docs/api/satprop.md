@@ -9,8 +9,10 @@ how accurate you need to be:
 | you have | use | what it does |
 |---|---|---|
 | a Cartesian state and a force model | **this page** — `satkit.propagate` / `satstate.propagate` | numerical integration, the most accurate; needs the ephemeris and EOP data files |
-| a TLE / OMM element set | [`satkit.sgp4`](tle.md) | the analytic SGP4/SDP4 theory the elements were fitted with; km-level accuracy for days; no data files |
+| a TLE / OMM element set | [`satkit.sgp4`](tle.md) | the analytic SGP4/SDP4 theory the elements were fitted with; km-level accuracy for days; no data files for TEME output |
 | classical elements and an unperturbed (two-body) model | [`satkit.kepler.propagate`](kepler.md) | advances the anomaly only; instantaneous, no data files; see the [Keplerian Elements guide](../guide/kepler.md) |
+
+For `sk.propagate`, pass either a six-element GCRF state or a tuple of two three-element vectors `(pos, vel)` in meters and meters per second. The tuple can come directly from `state.to_pv()`, from Earth-centered GCRF elements via `elements.to_pv()`, or from `sk.sgp4(tle, epoch, frame=sk.frame.GCRF)` at one epoch.
 
 For background on the numerical propagator, see:
 
