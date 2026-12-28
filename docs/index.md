@@ -8,12 +8,16 @@ hide:
 
 **Satellite astrodynamics for Rust and Python** · [Version @SATKIT_VERSION@](migration.md)
 
-Predict a satellite’s position, find its next pass over a ground station, or plan an orbital maneuver. Both languages use the same Rust implementation.
+SatKit is an orbital mechanics library for tracking satellites and planning missions. Its Rust crate and NumPy-compatible Python bindings share the same models for orbit propagation, time conversion and coordinate transformations.
+
+Start with a two-line element set (TLE) or an orbital mean-element message (OMM) and use SGP4 to predict a satellite’s position and velocity. Convert those predictions into a ground track, or calculate when the satellite will rise above the horizon at a ground station.
+
+For mission analysis, start with a position and velocity and integrate the orbit under gravity, atmospheric drag and solar radiation pressure. You can model thruster burns, compare trajectories and track how uncertainty grows over time.
 
 [Python quick start](getting-started/quickstart.md){ .md-button .md-button--primary }
 [Rust quick start](getting-started/rust.md){ .md-button }
 
-<figure markdown>
+<figure class="ground-track" markdown>
   ![Three westward-shifting ISS ground tracks between 52° south and 52° north](images/iss_ground_track.svg)
   <figcaption markdown>Three ISS orbits from 12:00 UTC on January 1, 2024. The gold dot marks the final position. [Plot a ground track](tutorials/two-line-element-set.py).</figcaption>
 </figure>
@@ -22,27 +26,27 @@ Predict a satellite’s position, find its next pass over a ground station, or p
 
 <div class="grid cards" markdown>
 
--   **[Propagate an orbit](tutorials/sgp4-vs-numerical-propagation.py)**
+-   **[:material-orbit: Propagate an orbit](tutorials/sgp4-vs-numerical-propagation.py)**
 
     Compare SGP4 with numerical integration from the same initial state.
 
--   **[Transform coordinates](tutorials/coordinate-frames.py)**
+-   **[:material-axis-arrow: Transform coordinates](tutorials/coordinate-frames.py)**
 
     Convert inertial positions to Earth-fixed and local coordinates.
 
--   **[Predict ground contacts](tutorials/satellite-ground-contacts.py)**
+-   **[:material-antenna: Predict ground contacts](tutorials/satellite-ground-contacts.py)**
 
     Find rise, culmination and set times for a ground station.
 
--   **[Plan a maneuver](tutorials/orbit-maneuvers.py)**
+-   **[:material-rocket-launch-outline: Plan a maneuver](tutorials/orbit-maneuvers.py)**
 
     Apply an impulsive burn or model a continuous thrust arc.
 
--   **[Fit a TLE](tutorials/tle-fitting.py)**
+-   **[:material-chart-line: Fit a TLE](tutorials/tle-fitting.py)**
 
     Estimate mean elements from a series of position and velocity measurements.
 
--   **[Propagate uncertainty](tutorials/covariance-propagation.py)**
+-   **[:material-chart-bell-curve: Propagate uncertainty](tutorials/covariance-propagation.py)**
 
     Follow a position and velocity covariance along an orbit.
 

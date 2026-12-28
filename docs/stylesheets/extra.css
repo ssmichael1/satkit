@@ -118,14 +118,55 @@
 }
 
 /* Keep the landing page readable when both sidebars are hidden. */
-.md-content__inner:has(img[src$="iss_ground_track.svg"]) {
+.md-content__inner:has(.ground-track) {
     max-width: 52rem;
     margin-inline: auto;
     padding-inline: 1rem;
 }
-.md-typeset img[src$="iss_ground_track.svg"] {
+.md-content__inner:has(.ground-track) h1 {
+    color: var(--md-default-fg-color);
+    font-size: clamp(2rem, 5vw, 2.6rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    margin-bottom: 0.35rem;
+}
+.md-content__inner:has(.ground-track) h1 + p {
+    margin-top: 0;
+}
+.md-typeset figure.ground-track {
+    width: 100%;
+    margin-inline: 0;
+}
+.md-typeset .ground-track img {
+    display: block;
     width: 100%;
     border-radius: 0.5rem;
+}
+.md-typeset .ground-track figcaption {
+    max-width: none;
+    font-size: 0.72rem;
+}
+.md-typeset .grid.cards .twemoji {
+    font-size: 1rem;
+    margin-right: 0.2rem;
+    vertical-align: middle;
+}
+
+/* Cyan marks the current section against either navy header. */
+.md-tabs__item--active {
+    box-shadow: inset 0 -3px #22d3ee;
+}
+.md-tabs__item--active .md-tabs__link {
+    font-weight: 600;
+}
+
+/* Keep scrolling and copy controls inside the rounded code block. */
+.md-typeset div.highlight > pre {
+    border: 1px solid var(--md-default-fg-color--lightest);
+    border-radius: 0.35rem;
+}
+.md-typeset div.highlight > pre > code {
+    border-radius: inherit;
 }
 
 /* The navy header color is too dark for outlined buttons on slate. */
